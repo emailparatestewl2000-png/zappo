@@ -5,7 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <script>(function(){try{var t=window.localStorage.getItem("zappo-tema");document.documentElement.setAttribute("data-theme",t==="escuro"?"dark":"light");}catch(e){document.documentElement.setAttribute("data-theme","light");}})();</script>
-<link rel="icon" href="data:,">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#075e54">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
 <title>Zappo</title>
 <style>
   :root{
@@ -2380,6 +2385,55 @@
   @media (prefers-reduced-motion: reduce){
     .tr-preview.open{animation:none !important}
   }
+
+  /* ============ Notificações (push) ============ */
+  .notif-card{
+    background:var(--surface);border:1px solid var(--border);border-radius:24px;box-shadow:var(--shadow);
+    padding:17px;margin:0 0 18px;
+  }
+  .notif-card h2{margin:0 0 4px;font-family:var(--font-display);font-size:17px;font-weight:820;letter-spacing:-.02em}
+  .notif-card>p{margin:0 0 14px;color:var(--muted);font-size:13.5px;line-height:1.5}
+  .notif-state{
+    display:flex;align-items:center;gap:10px;background:var(--surface-2);
+    border:1.5px solid var(--border);border-radius:16px;padding:12px 14px;
+    font-size:14.5px;font-weight:700;line-height:1.45;
+  }
+  .notif-state .notif-dot{flex:0 0 auto;width:12px;height:12px;border-radius:50%;background:#b6c4bd}
+  .notif-state.on .notif-dot{background:#00c896;box-shadow:0 0 12px rgba(0,200,150,.8)}
+  .notif-state.blocked .notif-dot{background:var(--danger)}
+  .notif-btn{
+    width:100%;min-height:54px;border-radius:999px;margin-top:14px;
+    background:var(--accent-grad);color:#fff;font-weight:760;font-size:16px;
+    box-shadow:0 10px 24px rgba(0,128,105,.26),inset 0 1px 0 rgba(255,255,255,.24);
+    transition:transform .12s ease,opacity .15s ease;
+  }
+  .notif-btn:active{transform:scale(.98)}
+  .notif-btn:disabled{opacity:.55}
+  .notif-note{margin:12px 0 0;color:var(--muted);font-size:13px;line-height:1.55}
+  .notif-note a{color:var(--label);font-weight:800;overflow-wrap:anywhere}
+  .notif-banner{
+    flex:0 0 auto;display:flex;align-items:center;gap:10px;
+    margin:10px 12px 2px;padding:12px 14px;border-radius:16px;
+    background:var(--surface);border:1.5px solid rgba(0,168,132,.45);
+    box-shadow:var(--shadow);text-align:left;
+  }
+  .notif-banner[hidden]{display:none}
+  .notif-banner-text{flex:1;min-width:0;font-size:13.5px;line-height:1.45;color:var(--ink)}
+  .notif-banner-text strong{display:block;font-size:14.5px;font-family:var(--font-display)}
+  .notif-banner-text span{color:var(--muted)}
+  .notif-banner-btn{
+    flex:0 0 auto;min-height:44px;border-radius:999px;padding:8px 16px;
+    background:var(--accent-grad);color:#fff;font-weight:800;font-size:14px;
+    box-shadow:0 8px 20px rgba(0,128,105,.28);
+  }
+  .notif-banner-btn:active{transform:scale(.97)}
+  .notif-banner-close{
+    flex:0 0 auto;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;
+    color:var(--muted);font-size:17px;font-weight:800;background:var(--search-bg);
+  }
+  @media (prefers-reduced-motion: reduce){
+    .notif-btn,.notif-banner-btn{transition:none}
+  }
 </style>
 </head>
 <body>
@@ -2563,6 +2617,15 @@
       </div>
     </header>
     <div class="preview-strip">💬 Salas de conversa de verdade: quem entrar na mesma sala, em qualquer aparelho, conversa com você.</div>
+
+    <div class="notif-banner" id="notifBanner" hidden>
+      <div class="notif-banner-text">
+        <strong>🔔 Ative as notificações</strong>
+        <span>Receba aviso no celular quando chegar mensagem, mesmo com o Zappo fechado.</span>
+      </div>
+      <button type="button" class="notif-banner-btn" id="notifBannerBtn">Ativar</button>
+      <button type="button" class="notif-banner-close" id="notifBannerClose" aria-label="Agora não">✕</button>
+    </div>
 
     <button type="button" class="profile-row" id="profileRow" aria-label="Abrir meu perfil">
       <span class="my-avatar" id="myAvatar" aria-hidden="true">?</span>
@@ -2796,6 +2859,17 @@
             </button>
           </div>
           <p class="lang-note" id="langEngineNote">🔒 A tradução acontece neste aparelho: se ele tiver tradutor embutido, o Zappo usa ele; senão, usa o dicionário do Zappo com frases comuns de conversa. Suas mensagens não são enviadas para nenhum serviço de tradução. Se uma frase ainda não tiver tradução conhecida, o Zappo avisa e mantém o original.</p>
+        </section>
+
+        <section class="notif-card" aria-label="Notificações">
+          <h2>🔔 Notificações</h2>
+          <p>Com as notificações ativadas, o celular avisa quando chegar mensagem no privado, solicitação de amizade ou mensagem nas salas — mesmo com o Zappo fechado, igual aos outros apps de conversa.</p>
+          <div class="notif-state" id="notifState" role="status">
+            <span class="notif-dot" aria-hidden="true"></span>
+            <span id="notifStateText">Verificando…</span>
+          </div>
+          <button type="button" class="notif-btn" id="notifBtn">🔔 Ativar notificações</button>
+          <p class="notif-note" id="notifNote"></p>
         </section>
 
         <section class="blocked-card" aria-label="Pessoas bloqueadas">
@@ -4709,6 +4783,7 @@
     refreshRealData();
     hideMainViews();
     homeView.classList.remove("hidden");
+    if (window.zappoPushRefresh) window.zappoPushRefresh();
     setNav("salas", true);
     renderRooms();
     fetchRoomCounts();
@@ -4761,6 +4836,7 @@
     refreshRealData({ force:true });
     hideMainViews();
     profileView.classList.add("open");
+    if (window.zappoPushRefresh) window.zappoPushRefresh();
     setNav("perfil", true);
     profileView.querySelector(".auth-scroll").scrollTop = 0;
     navPush({ kind:"tab", tab:"perfil" });
@@ -5124,6 +5200,7 @@
     regPass2In.value = "";
     loginPassIn.value = "";
     applyProfile();
+    if (window.zappoPushLogin) window.zappoPushLogin(profile.username);
     openHome();
     refreshRealData({ force:true });
     if (welcomeText) showToast(welcomeText);
@@ -5817,6 +5894,7 @@
   });
 
   document.getElementById("logoutBtn").addEventListener("click", function(){
+    if (window.zappoPushLogout) window.zappoPushLogout();
     storageSet(SESSION_KEY, "saiu");
     if (profile){
       profile.token = "";
@@ -12765,6 +12843,7 @@
   function handleSessionExpired(){
     if (!profile || !profile.token || realSessionWarned) return;
     realSessionWarned = true;
+    if (window.zappoPushLogout) window.zappoPushLogout();
     profile.token = "";
     saveProfile();
     storageSet(SESSION_KEY, "saiu");
@@ -14216,6 +14295,269 @@
     });
     imgObs.observe(document.body, {childList:true, subtree:true});
   }
+})();
+</script>
+
+<script>
+/* ===== Notificações push do Zappo (OneSignal Web SDK v16) =====
+   Funciona no link oficial publicado (GitHub Pages), onde fica o
+   OneSignalSDKWorker.js na raiz /zappo/. Fora dele (prévia, arquivo
+   baixado) nada é carregado e a tela avisa com honestidade.
+   O envio é feito pelo servidor do Zappo; aqui o aparelho só assina
+   e vincula o @ do usuário (external_id) para receber os avisos. */
+(function(){
+  "use strict";
+  var OFFICIAL_HOST = "emailparatestewl2000-png.github.io";
+  var OFFICIAL_URL = "https://emailparatestewl2000-png.github.io/zappo/";
+  var APP_ID = "ad2e046e-dce3-4698-aeea-b41be1490f87";
+  var DISMISS_KEY = "zappo-notif-aviso-dispensado";
+  var DISMISS_DAYS = 7;
+
+  var isOfficial = window.location.hostname === OFFICIAL_HOST &&
+    window.location.pathname.indexOf("/zappo") === 0;
+  var supported = "Notification" in window && !!window.navigator &&
+    "serviceWorker" in window.navigator;
+
+  var currentUsername = "";
+  var sdkReady = null;      // Promise<OneSignal> quando o SDK termina de iniciar
+  var sdkFailed = false;
+  var optedIn = null;       // true/false quando o SDK informa; null = ainda não sabe
+  var busy = false;
+
+  var stateBox = document.getElementById("notifState");
+  var stateText = document.getElementById("notifStateText");
+  var btn = document.getElementById("notifBtn");
+  var note = document.getElementById("notifNote");
+  var banner = document.getElementById("notifBanner");
+  var bannerBtn = document.getElementById("notifBannerBtn");
+  var bannerClose = document.getElementById("notifBannerClose");
+
+  function store(k, v){ try { window.localStorage.setItem(k, v); } catch (e) {} }
+  function read(k){ try { return window.localStorage.getItem(k); } catch (e) { return null; } }
+  function toast(text){
+    var el = document.getElementById("toast");
+    if (!el) return;
+    el.textContent = text;
+    el.classList.remove("show");
+    void el.offsetWidth;
+    el.classList.add("show");
+    setTimeout(function(){ el.classList.remove("show"); }, 3600);
+  }
+  function permission(){
+    try { return supported ? window.Notification.permission : "unsupported"; }
+    catch (e) { return "unsupported"; }
+  }
+  function cleanUsername(u){
+    return String(u || "").trim().replace(/^@+/, "").toLowerCase();
+  }
+
+  /* ----- carrega e inicia o SDK só no link oficial ----- */
+  function loadSdk(){
+    if (sdkReady) return sdkReady;
+    if (!isOfficial || !supported) return null;
+    window.OneSignalDeferred = window.OneSignalDeferred || [];
+    sdkReady = new Promise(function(resolve, reject){
+      window.OneSignalDeferred.push(function(OneSignal){
+        OneSignal.init({
+          appId: APP_ID,
+          serviceWorkerPath: "OneSignalSDKWorker.js",
+          serviceWorkerParam: { scope: "/zappo/" },
+          notifyButton: { enable: false },
+          welcomeNotification: { disable: true }
+        }).then(function(){
+          try {
+            optedIn = !!(OneSignal.User && OneSignal.User.PushSubscription &&
+              OneSignal.User.PushSubscription.optedIn);
+            if (OneSignal.User && OneSignal.User.PushSubscription &&
+                OneSignal.User.PushSubscription.addEventListener){
+              OneSignal.User.PushSubscription.addEventListener("change", function(ev){
+                optedIn = !!(ev && ev.current && ev.current.optedIn);
+                render();
+              });
+            }
+            if (OneSignal.Notifications &&
+                OneSignal.Notifications.addEventListener){
+              OneSignal.Notifications.addEventListener(
+                "permissionChange", function(){ render(); });
+            }
+          } catch (e) {}
+          if (currentUsername){
+            try { OneSignal.login(currentUsername); } catch (e) {}
+          }
+          render();
+          resolve(OneSignal);
+        }).catch(function(err){
+          sdkFailed = true;
+          render();
+          reject(err);
+        });
+      });
+      var s = document.createElement("script");
+      s.src = "https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js";
+      s.defer = true;
+      s.onerror = function(){
+        sdkFailed = true;
+        render();
+        reject(new Error("sdk"));
+      };
+      document.head.appendChild(s);
+    });
+    // Evita erro não tratado quando ninguém está esperando a promessa.
+    sdkReady.catch(function(){});
+    return sdkReady;
+  }
+
+  /* ----- estado na tela (Meu perfil + aviso nas Salas) ----- */
+  function render(){
+    if (!stateBox || !btn) return;
+    var perm = permission();
+    stateBox.classList.remove("on", "blocked");
+    btn.disabled = busy;
+    btn.textContent = busy ? "Ativando…" : "🔔 Ativar notificações";
+    note.innerHTML = "";
+
+    if (!isOfficial){
+      stateText.textContent = "Desativadas aqui";
+      note.innerHTML = "As notificações funcionam no link oficial do Zappo. " +
+        "Abra <a href=\"" + OFFICIAL_URL + "\" target=\"_blank\" rel=\"noopener\">" +
+        OFFICIAL_URL + "</a> neste celular, entre na sua conta e ative por lá — " +
+        "aí o aviso chega mesmo com o app fechado.";
+    } else if (!supported){
+      stateText.textContent = "Este navegador não suporta notificações";
+      btn.disabled = true;
+      note.textContent = "Tente abrir o Zappo no Chrome do celular para ativar os avisos.";
+    } else if (perm === "denied"){
+      stateBox.classList.add("blocked");
+      stateText.textContent = "Bloqueadas no navegador";
+      btn.disabled = true;
+      note.textContent = "Você bloqueou os avisos deste site. Para liberar: toque no " +
+        "cadeado (ou nos três pontinhos) ao lado do endereço, abra as permissões do " +
+        "site, permita as notificações e volte aqui.";
+    } else if (perm === "granted" && optedIn !== false){
+      stateBox.classList.add("on");
+      stateText.textContent = "Ativadas neste aparelho ✅";
+      btn.textContent = "🔔 Notificações ativadas";
+      btn.disabled = true;
+      note.textContent = "Prontinho: quando chegar mensagem no privado, solicitação " +
+        "de amizade ou mensagem nas salas, o celular avisa mesmo com o Zappo fechado.";
+    } else if (sdkFailed){
+      stateText.textContent = "Desativadas";
+      note.textContent = "Não consegui carregar o serviço de notificações agora. " +
+        "Confira sua internet e toque em Ativar para tentar de novo.";
+    } else {
+      stateText.textContent = "Desativadas";
+      note.textContent = "Toque em Ativar e permita quando o celular perguntar. " +
+        "Você pode desligar depois nas configurações do navegador.";
+    }
+    renderBanner(perm);
+  }
+
+  function bannerDismissedRecently(){
+    var t = parseInt(read(DISMISS_KEY) || "0", 10);
+    return !!t && (Date.now() - t) < DISMISS_DAYS * 24 * 60 * 60 * 1000;
+  }
+  function renderBanner(perm){
+    if (!banner) return;
+    var show = isOfficial && supported && !!currentUsername &&
+      perm === "default" && !bannerDismissedRecently();
+    banner.hidden = !show;
+  }
+
+  /* ----- ativar (sempre a partir do toque da pessoa) ----- */
+  function activate(){
+    if (busy) return;
+    if (!isOfficial){
+      toast("🔔 As notificações funcionam no link oficial do Zappo: " + OFFICIAL_URL);
+      return;
+    }
+    if (!supported){
+      toast("Este navegador não suporta notificações. Tente o Chrome do celular.");
+      return;
+    }
+    if (permission() === "denied"){
+      toast("🔕 Notificações bloqueadas no navegador. Libere nas permissões do site e tente de novo.");
+      render();
+      return;
+    }
+    busy = true;
+    render();
+    var ready = loadSdk();
+    if (!ready){ busy = false; render(); return; }
+    ready.then(function(OneSignal){
+      return OneSignal.Notifications.requestPermission().then(function(){
+        if (permission() === "granted"){
+          var sub = OneSignal.User && OneSignal.User.PushSubscription;
+          var opt = (sub && sub.optIn) ? sub.optIn() : Promise.resolve();
+          return Promise.resolve(opt).then(function(){
+            optedIn = true;
+            if (currentUsername){
+              try { OneSignal.login(currentUsername); } catch (e) {}
+            }
+          });
+        }
+      });
+    }).then(function(){
+      busy = false;
+      render();
+      if (permission() === "granted"){
+        toast("🔔 Notificações ativadas! O celular vai avisar quando chegar mensagem.");
+      } else if (permission() === "denied"){
+        toast("🔕 Você bloqueou os avisos. Dá pra liberar nas permissões do site, no navegador.");
+      } else {
+        toast("Sem problema: você pode ativar depois em Meu perfil → Notificações.");
+        store(DISMISS_KEY, String(Date.now()));
+        render();
+      }
+    }).catch(function(){
+      busy = false;
+      sdkFailed = true;
+      render();
+      toast("Não consegui ativar agora. Confira sua internet e tente de novo.");
+    });
+  }
+
+  if (btn) btn.addEventListener("click", activate);
+  if (bannerBtn) bannerBtn.addEventListener("click", activate);
+  if (bannerClose) bannerClose.addEventListener("click", function(){
+    store(DISMISS_KEY, String(Date.now()));
+    render();
+  });
+
+  /* ----- vínculo com a conta (@ vira o external_id) ----- */
+  window.zappoPushLogin = function(username){
+    currentUsername = cleanUsername(username);
+    if (!currentUsername) return;
+    var ready = loadSdk();
+    if (ready){
+      ready.then(function(OneSignal){
+        try { OneSignal.login(currentUsername); } catch (e) {}
+      }).catch(function(){});
+    }
+    render();
+  };
+  window.zappoPushLogout = function(){
+    currentUsername = "";
+    if (sdkReady){
+      sdkReady.then(function(OneSignal){
+        try { OneSignal.logout(); } catch (e) {}
+      }).catch(function(){});
+    }
+    render();
+  };
+  window.zappoPushRefresh = function(){ render(); };
+
+  /* Reabriu já logado: recupera o @ salvo neste aparelho. */
+  (function initPush(){
+    try {
+      var raw = read("chat-global-perfil");
+      var p = raw ? JSON.parse(raw) : null;
+      if (p && p.username && p.token && read("chat-global-sessao") !== "saiu"){
+        currentUsername = cleanUsername(p.username);
+      }
+    } catch (e) {}
+    if (isOfficial && supported) loadSdk();
+    render();
+  })();
 })();
 </script>
 </body>
