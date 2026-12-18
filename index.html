@@ -2621,7 +2621,7 @@
     <div class="notif-banner" id="notifBanner" hidden>
       <div class="notif-banner-text">
         <strong>🔔 Ative as notificações</strong>
-        <span>Receba aviso no celular quando chegar mensagem, mesmo com o Zappo fechado.</span>
+        <span>Receba aviso no celular quando chegar mensagem, solicitação de amizade ou chamada pra jogar, mesmo com o Zappo fechado.</span>
       </div>
       <button type="button" class="notif-banner-btn" id="notifBannerBtn">Ativar</button>
       <button type="button" class="notif-banner-close" id="notifBannerClose" aria-label="Agora não">✕</button>
@@ -2863,7 +2863,7 @@
 
         <section class="notif-card" aria-label="Notificações">
           <h2>🔔 Notificações</h2>
-          <p>Com as notificações ativadas, o celular avisa quando chegar mensagem no privado, solicitação de amizade ou mensagem nas salas — mesmo com o Zappo fechado, igual aos outros apps de conversa.</p>
+          <p>Com as notificações ativadas, o celular avisa quando chegar mensagem no privado, solicitação de amizade, chamada pra jogar ou mensagem nas salas — mesmo com o Zappo fechado, igual aos outros apps de conversa.</p>
           <div class="notif-state" id="notifState" role="status">
             <span class="notif-dot" aria-hidden="true"></span>
             <span id="notifStateText">Verificando…</span>
@@ -14304,7 +14304,15 @@
    OneSignalSDKWorker.js na raiz /zappo/. Fora dele (prévia, arquivo
    baixado) nada é carregado e a tela avisa com honestidade.
    O envio é feito pelo servidor do Zappo; aqui o aparelho só assina
-   e vincula o @ do usuário (external_id) para receber os avisos. */
+   e vincula o @ do usuário (external_id) para receber os avisos.
+
+   Verdade do estado: permissão do navegador concedida NÃO basta.
+   Só está ativado de verdade quando a inscrição de push está ligada
+   (OneSignal.User.PushSubscription.optedIn === true). Se a permissão
+   já foi dada mas a inscrição está desligada (opt-out), o Zappo chama
+   optIn() sozinho ao abrir/entrar — sem pedir permissão de novo — e
+   a tela mostra o estado real, com o botão sempre clicável para
+   religar o recebimento na mão se precisar. */
 (function(){
   "use strict";
   var OFFICIAL_HOST = "emailparatestewl2000-png.github.io";
@@ -14323,6 +14331,12 @@
   var sdkFailed = false;
   var optedIn = null;       // true/false quando o SDK informa; null = ainda não sabe
   var busy = false;
+  var osRef = null;         // objeto OneSignal, quando o SDK carrega
+  var initPromise = null;   // init em andamento (evita iniciar duas vezes)
+  var listenersAttached = false;
+  var ensureChain = Promise.resolve(); // serializa login/optIn/logout
+  var autoOptInAttempts = 0; // tentativas automáticas de religar (com limite)
+  var lastAutoOptInAt = 0;
 
   var stateBox = document.getElementById("notifState");
   var stateText = document.getElementById("notifStateText");
@@ -14350,60 +14364,165 @@
   function cleanUsername(u){
     return String(u || "").trim().replace(/^@+/, "").toLowerCase();
   }
+  /* Permissão concedida? Vale a do navegador ou a que o SDK enxerga. */
+  function permissionGranted(OneSignal){
+    if (permission() === "granted") return true;
+    try {
+      return !!(OneSignal && OneSignal.Notifications &&
+        OneSignal.Notifications.permission);
+    } catch (e) { return false; }
+  }
+  function pushSubscription(OneSignal){
+    try {
+      return (OneSignal && OneSignal.User &&
+        OneSignal.User.PushSubscription) || null;
+    } catch (e) { return null; }
+  }
+  /* Lê a inscrição real do SDK (nunca inventa "ativado"). */
+  function readOptedIn(OneSignal){
+    var sub = pushSubscription(OneSignal);
+    if (sub && typeof sub.optedIn === "boolean") optedIn = sub.optedIn;
+    return optedIn;
+  }
+
+  /* ----- vincular o @ e religar a inscrição, se preciso -----
+     Depois do login(@): se a permissão já estiver concedida e a
+     inscrição estiver desligada, chama optIn() automaticamente,
+     sem pedir permissão de novo. Serializado para login, optIn e
+     logout nunca se atropelarem. */
+  function ensureLinked(OneSignal){
+    var run = function(){
+      var steps = Promise.resolve();
+      if (currentUsername){
+        steps = steps.then(function(){
+          return OneSignal.login(currentUsername);
+        });
+      }
+      return steps.then(function(){
+        readOptedIn(OneSignal);
+        render();
+        if (permissionGranted(OneSignal) && optedIn !== true){
+          var sub = pushSubscription(OneSignal);
+          if (sub && sub.optIn){
+            return Promise.resolve(sub.optIn()).then(function(){
+              readOptedIn(OneSignal);
+              render();
+            });
+          }
+        }
+      }).then(function(){
+        readOptedIn(OneSignal);
+        render();
+      });
+    };
+    var result = ensureChain.then(run, run);
+    ensureChain = result.catch(function(){});
+    return result;
+  }
+
+  /* A inscrição desligou sozinha (ex.: troca de conta no SDK) com a
+     permissão já dada? Religa, com limite de tentativas para nunca
+     entrar em laço. O botão manual continua sempre disponível. */
+  function maybeHeal(){
+    if (!osRef || busy || !currentUsername || optedIn !== false) return;
+    if (!permissionGranted(osRef)) return;
+    var now = Date.now();
+    if (autoOptInAttempts >= 3 || now - lastAutoOptInAt < 4000) return;
+    autoOptInAttempts += 1;
+    lastAutoOptInAt = now;
+    setTimeout(function(){
+      if (osRef && !busy && currentUsername && optedIn === false &&
+          permissionGranted(osRef)){
+        ensureLinked(osRef).catch(function(){ render(); });
+      }
+    }, 600);
+  }
+
+  function attachListeners(OneSignal){
+    if (listenersAttached) return;
+    listenersAttached = true;
+    try {
+      var sub = pushSubscription(OneSignal);
+      if (sub && sub.addEventListener){
+        sub.addEventListener("change", function(ev){
+          if (ev && ev.current &&
+              typeof ev.current.optedIn === "boolean"){
+            optedIn = ev.current.optedIn;
+          } else {
+            readOptedIn(OneSignal);
+          }
+          if (optedIn === true) autoOptInAttempts = 0;
+          render();
+          maybeHeal();
+        });
+      }
+      if (OneSignal.Notifications &&
+          OneSignal.Notifications.addEventListener){
+        OneSignal.Notifications.addEventListener(
+          "permissionChange", function(){
+            readOptedIn(OneSignal);
+            render();
+            if (!busy && currentUsername &&
+                permissionGranted(OneSignal) && optedIn !== true){
+              ensureLinked(OneSignal).catch(function(){ render(); });
+            }
+          });
+      }
+    } catch (e) {}
+  }
 
   /* ----- carrega e inicia o SDK só no link oficial ----- */
+  function startInit(OneSignal){
+    return OneSignal.init({
+      appId: APP_ID,
+      serviceWorkerPath: "OneSignalSDKWorker.js",
+      serviceWorkerParam: { scope: "/zappo/" },
+      notifyButton: { enable: false },
+      welcomeNotification: { disable: true }
+    }).then(function(){
+      attachListeners(OneSignal);
+      readOptedIn(OneSignal);
+      render();
+      /* Abriu já logado / permissão já dada: login(@) + optIn().
+         Se isso falhar, a tela mostra o estado real e o botão
+         continua clicável — não derruba o SDK já iniciado. */
+      return ensureLinked(OneSignal).catch(function(){
+        readOptedIn(OneSignal);
+        render();
+      }).then(function(){ return OneSignal; });
+    });
+  }
   function loadSdk(){
     if (sdkReady) return sdkReady;
     if (!isOfficial || !supported) return null;
-    window.OneSignalDeferred = window.OneSignalDeferred || [];
+    sdkFailed = false;
     sdkReady = new Promise(function(resolve, reject){
-      window.OneSignalDeferred.push(function(OneSignal){
-        OneSignal.init({
-          appId: APP_ID,
-          serviceWorkerPath: "OneSignalSDKWorker.js",
-          serviceWorkerParam: { scope: "/zappo/" },
-          notifyButton: { enable: false },
-          welcomeNotification: { disable: true }
-        }).then(function(){
-          try {
-            optedIn = !!(OneSignal.User && OneSignal.User.PushSubscription &&
-              OneSignal.User.PushSubscription.optedIn);
-            if (OneSignal.User && OneSignal.User.PushSubscription &&
-                OneSignal.User.PushSubscription.addEventListener){
-              OneSignal.User.PushSubscription.addEventListener("change", function(ev){
-                optedIn = !!(ev && ev.current && ev.current.optedIn);
-                render();
-              });
-            }
-            if (OneSignal.Notifications &&
-                OneSignal.Notifications.addEventListener){
-              OneSignal.Notifications.addEventListener(
-                "permissionChange", function(){ render(); });
-            }
-          } catch (e) {}
-          if (currentUsername){
-            try { OneSignal.login(currentUsername); } catch (e) {}
-          }
-          render();
-          resolve(OneSignal);
-        }).catch(function(err){
-          sdkFailed = true;
-          render();
-          reject(err);
-        });
-      });
+      var begin = function(OneSignal){
+        osRef = OneSignal;
+        if (!initPromise){
+          initPromise = startInit(OneSignal).catch(function(err){
+            initPromise = null; // permite tentar de novo no próximo toque
+            throw err;
+          });
+        }
+        initPromise.then(resolve, reject);
+      };
+      if (osRef){ begin(osRef); return; }
+      window.OneSignalDeferred = window.OneSignalDeferred || [];
+      window.OneSignalDeferred.push(begin);
       var s = document.createElement("script");
       s.src = "https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js";
       s.defer = true;
-      s.onerror = function(){
-        sdkFailed = true;
-        render();
-        reject(new Error("sdk"));
-      };
+      s.onerror = function(){ reject(new Error("sdk")); };
       document.head.appendChild(s);
     });
-    // Evita erro não tratado quando ninguém está esperando a promessa.
-    sdkReady.catch(function(){});
+    /* Falhou (ex.: sem internet): limpa para o próximo toque tentar
+       de novo, em vez de reutilizar o erro para sempre. */
+    sdkReady.catch(function(){
+      sdkFailed = true;
+      sdkReady = null;
+      render();
+    });
     return sdkReady;
   }
 
@@ -14424,26 +14543,39 @@
         "aí o aviso chega mesmo com o app fechado.";
     } else if (!supported){
       stateText.textContent = "Este navegador não suporta notificações";
-      btn.disabled = true;
       note.textContent = "Tente abrir o Zappo no Chrome do celular para ativar os avisos.";
     } else if (perm === "denied"){
       stateBox.classList.add("blocked");
       stateText.textContent = "Bloqueadas no navegador";
-      btn.disabled = true;
       note.textContent = "Você bloqueou os avisos deste site. Para liberar: toque no " +
         "cadeado (ou nos três pontinhos) ao lado do endereço, abra as permissões do " +
         "site, permita as notificações e volte aqui.";
-    } else if (perm === "granted" && optedIn !== false){
+    } else if (perm === "granted" && optedIn === true){
+      /* Só aqui é "ativado" de verdade: permissão + inscrição ligada. */
       stateBox.classList.add("on");
       stateText.textContent = "Ativadas neste aparelho ✅";
       btn.textContent = "🔔 Notificações ativadas";
       btn.disabled = true;
       note.textContent = "Prontinho: quando chegar mensagem no privado, solicitação " +
-        "de amizade ou mensagem nas salas, o celular avisa mesmo com o Zappo fechado.";
+        "de amizade, chamada pra jogar ou mensagem nas salas, o celular avisa " +
+        "mesmo com o Zappo fechado.";
+    } else if (perm === "granted" && optedIn === false){
+      /* Permissão dada, mas a inscrição está desligada: nada chega.
+         Botão clicável para religar o recebimento. */
+      stateText.textContent = "Permissão dada, falta ativar o recebimento";
+      note.textContent = "O celular já permitiu os avisos, mas o recebimento ainda " +
+        "está desligado neste aparelho. Toque em 🔔 Ativar notificações para " +
+        "ligar — aí chega aviso de mensagem, solicitação de amizade e chamada " +
+        "pra jogar, mesmo com o Zappo fechado.";
     } else if (sdkFailed){
       stateText.textContent = "Desativadas";
       note.textContent = "Não consegui carregar o serviço de notificações agora. " +
         "Confira sua internet e toque em Ativar para tentar de novo.";
+    } else if (perm === "granted"){
+      /* Permissão dada, inscrição ainda não confirmada pelo SDK. */
+      stateText.textContent = "Verificando o recebimento…";
+      note.textContent = "Conferindo se este aparelho está recebendo os avisos. " +
+        "Se demorar, toque em 🔔 Ativar notificações.";
     } else {
       stateText.textContent = "Desativadas";
       note.textContent = "Toque em Ativar e permita quando o celular perguntar. " +
@@ -14458,9 +14590,29 @@
   }
   function renderBanner(perm){
     if (!banner) return;
+    var needs = perm === "default" ||
+      (perm === "granted" && optedIn === false);
     var show = isOfficial && supported && !!currentUsername &&
-      perm === "default" && !bannerDismissedRecently();
+      needs && !bannerDismissedRecently();
     banner.hidden = !show;
+    if (bannerBtn){
+      bannerBtn.disabled = busy;
+      bannerBtn.textContent = busy ? "Ativando…" : "Ativar";
+    }
+    if (show){
+      var title = banner.querySelector("strong");
+      var sub = banner.querySelector("span");
+      if (perm === "granted" && optedIn === false){
+        if (title) title.textContent = "🔔 Falta ativar o recebimento";
+        if (sub) sub.textContent = "A permissão já foi dada, mas os avisos " +
+          "ainda não chegam neste aparelho. Toque em Ativar para ligar.";
+      } else {
+        if (title) title.textContent = "🔔 Ative as notificações";
+        if (sub) sub.textContent = "Receba aviso no celular quando chegar " +
+          "mensagem, solicitação de amizade ou chamada pra jogar, mesmo " +
+          "com o Zappo fechado.";
+      }
+    }
   }
 
   /* ----- ativar (sempre a partir do toque da pessoa) ----- */
@@ -14480,27 +14632,33 @@
       return;
     }
     busy = true;
+    autoOptInAttempts = 0;
     render();
     var ready = loadSdk();
     if (!ready){ busy = false; render(); return; }
     ready.then(function(OneSignal){
-      return OneSignal.Notifications.requestPermission().then(function(){
-        if (permission() === "granted"){
-          var sub = OneSignal.User && OneSignal.User.PushSubscription;
-          var opt = (sub && sub.optIn) ? sub.optIn() : Promise.resolve();
-          return Promise.resolve(opt).then(function(){
-            optedIn = true;
-            if (currentUsername){
-              try { OneSignal.login(currentUsername); } catch (e) {}
-            }
-          });
+      var steps = Promise.resolve();
+      if (!permissionGranted(OneSignal)){
+        steps = steps.then(function(){
+          return OneSignal.Notifications.requestPermission();
+        });
+      }
+      return steps.then(function(){
+        if (permissionGranted(OneSignal)){
+          /* login(@) + optIn(): religa a inscrição mesmo se ela
+             estava desligada, sem pedir permissão de novo. */
+          return ensureLinked(OneSignal);
         }
       });
     }).then(function(){
       busy = false;
+      if (osRef) readOptedIn(osRef);
       render();
-      if (permission() === "granted"){
+      if (permission() === "granted" && optedIn === true){
         toast("🔔 Notificações ativadas! O celular vai avisar quando chegar mensagem.");
+      } else if (permission() === "granted"){
+        toast("🔔 A permissão está dada, mas o recebimento ainda não ligou " +
+          "neste aparelho. Toque em Ativar notificações de novo daqui a pouco.");
       } else if (permission() === "denied"){
         toast("🔕 Você bloqueou os avisos. Dá pra liberar nas permissões do site, no navegador.");
       } else {
@@ -14511,6 +14669,7 @@
     }).catch(function(){
       busy = false;
       sdkFailed = true;
+      if (osRef) readOptedIn(osRef);
       render();
       toast("Não consegui ativar agora. Confira sua internet e tente de novo.");
     });
@@ -14527,26 +14686,36 @@
   window.zappoPushLogin = function(username){
     currentUsername = cleanUsername(username);
     if (!currentUsername) return;
+    autoOptInAttempts = 0;
     var ready = loadSdk();
     if (ready){
       ready.then(function(OneSignal){
-        try { OneSignal.login(currentUsername); } catch (e) {}
-      }).catch(function(){});
+        return ensureLinked(OneSignal);
+      }).catch(function(){ render(); });
     }
     render();
   };
   window.zappoPushLogout = function(){
     currentUsername = "";
     if (sdkReady){
-      sdkReady.then(function(OneSignal){
-        try { OneSignal.logout(); } catch (e) {}
-      }).catch(function(){});
+      var ready = sdkReady;
+      var run = function(){
+        return ready.then(function(OneSignal){
+          return OneSignal.logout();
+        });
+      };
+      ensureChain = ensureChain.then(run, run).catch(function(){});
     }
     render();
   };
-  window.zappoPushRefresh = function(){ render(); };
+  window.zappoPushRefresh = function(){
+    if (osRef) readOptedIn(osRef);
+    render();
+    maybeHeal();
+  };
 
-  /* Reabriu já logado: recupera o @ salvo neste aparelho. */
+  /* Reabriu já logado: recupera o @ salvo neste aparelho. O init do
+     SDK já faz login(@) + optIn() se a permissão estiver concedida. */
   (function initPush(){
     try {
       var raw = read("chat-global-perfil");
