@@ -2437,6 +2437,97 @@
   @media (prefers-reduced-motion: reduce){
     .notif-btn,.notif-banner-btn{transition:none}
   }
+
+  /* ============ Fotos (perfil, feed e conversa) ============ */
+  .my-photo-btn{
+    display:flex;align-items:center;justify-content:center;gap:9px;
+    width:100%;min-height:54px;border-radius:16px;margin:2px 0 6px;
+    background:var(--search-bg);color:var(--label);
+    border:1.5px solid var(--accent);
+    font-weight:700;font-size:16px;box-shadow:var(--shadow);
+    transition:transform .12s ease;
+  }
+  .my-photo-btn:active{transform:scale(.98)}
+  .my-photo-btn .mini{
+    width:34px;height:34px;border-radius:50%;overflow:hidden;flex:0 0 auto;
+    display:grid;place-items:center;background:var(--accent);color:#fff;font-size:18px;
+  }
+  .my-photo-btn .mini img{width:100%;height:100%;object-fit:cover;display:block}
+  .my-photo-btn.selected{outline:3px solid var(--accent);outline-offset:2px}
+  .photo-file-input{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none}
+  .photo-staged{
+    display:none;align-items:center;gap:11px;
+    background:var(--field-bg);border-radius:16px;box-shadow:var(--shadow);
+    padding:8px 10px;margin-bottom:8px;animation:cardIn .3s ease both;
+  }
+  .photo-staged.open{display:flex}
+  .photo-staged img{
+    width:54px;height:54px;border-radius:12px;object-fit:cover;display:block;flex:0 0 auto;
+  }
+  .photo-staged .ps-text{flex:1;min-width:0;font-size:14px;line-height:1.4;color:var(--ink)}
+  .photo-staged .ps-text strong{display:block;font-size:14.5px}
+  .photo-staged .ps-text span{color:var(--muted)}
+  .photo-remove-btn{
+    flex:0 0 auto;width:40px;height:40px;border-radius:50%;
+    display:grid;place-items:center;color:var(--danger);
+    background:var(--error-bg);font-size:17px;font-weight:800;
+  }
+  .photo-remove-btn:active{transform:scale(.92)}
+  .feed-photo-preview{margin:10px 0 2px}
+  .feed-photo-btn{
+    min-height:44px;padding:0 14px;border-radius:999px;white-space:nowrap;flex:0 0 auto;
+    background:var(--search-bg);color:var(--label);
+    font-weight:700;font-size:15px;transition:transform .12s ease;
+  }
+  .feed-photo-btn:active{transform:scale(.96)}
+  .feed-post-photo{
+    display:block;width:100%;padding:0;margin:10px 0 4px;
+    border-radius:14px;overflow:hidden;background:var(--search-bg);
+  }
+  .feed-post-photo img{width:100%;max-height:440px;object-fit:cover;display:block}
+  .chat-photo-btn{
+    flex:0 0 auto;width:42px;height:42px;border-radius:50%;
+    display:grid;place-items:center;color:var(--muted);
+  }
+  .chat-photo-btn:active{background:var(--search-bg)}
+  .bubble.has-photo{padding:4px;max-width:100%}
+  .bubble.has-photo .who{padding:3px 6px 4px}
+  .msg-photo{display:block;width:100%;padding:0;border-radius:6px;overflow:hidden;background:var(--search-bg)}
+  .msg-photo img{
+    width:min(260px,62vw);max-height:340px;object-fit:cover;display:block;border-radius:6px;
+  }
+  .bubble.has-photo .text{display:block;padding:5px 6px 1px}
+  .bubble.has-photo .meta{
+    float:none;display:flex;justify-content:flex-end;align-items:center;
+    margin:3px 5px 2px;transform:none;
+  }
+  .bubble.has-photo .tr-badge{margin:2px 6px 3px}
+  .photo-viewer{
+    position:absolute;inset:0;z-index:60;display:none;
+    background:rgba(0,0,0,.94);flex-direction:column;
+  }
+  .photo-viewer.open{display:flex;animation:cardIn .25s ease both}
+  .photo-viewer-top{
+    flex:0 0 auto;display:flex;align-items:center;gap:10px;
+    padding:calc(10px + env(safe-area-inset-top,0px)) 12px 8px;color:#fff;
+  }
+  .photo-viewer-top strong{flex:1;min-width:0;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .photo-viewer-close{
+    flex:0 0 auto;width:44px;height:44px;border-radius:50%;
+    display:grid;place-items:center;color:#fff;background:rgba(255,255,255,.16);
+    font-size:20px;font-weight:700;
+  }
+  .photo-viewer-close:active{transform:scale(.92)}
+  .photo-viewer-body{
+    flex:1;min-height:0;display:grid;place-items:center;
+    padding:6px 10px calc(18px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
+  }
+  .photo-viewer-body img{max-width:100%;max-height:100%;object-fit:contain;display:block;border-radius:8px}
+  .photo-confirm-img{
+    width:180px;height:180px;border-radius:50%;object-fit:cover;display:block;
+    margin:4px auto 14px;box-shadow:0 10px 28px rgba(11,20,26,.28);
+  }
+  #photoConfirmBackdrop{z-index:45}
 </style>
 </head>
 <body>
@@ -2931,6 +3022,11 @@
           <button type="button" class="tr-keep-btn" id="trKeepBtn">Manter original</button>
         </div>
       </div>
+      <div class="photo-staged" id="chatPhotoPreview">
+        <img id="chatPhotoPreviewImg" alt="Foto escolhida para enviar">
+        <div class="ps-text"><strong>Foto pronta para enviar 📷</strong><span>Escreva uma legenda se quiser e toque em enviar.</span></div>
+        <button type="button" class="photo-remove-btn" id="chatPhotoRemove" aria-label="Tirar esta foto">✕</button>
+      </div>
       <form class="composer" id="composer">
         <div class="composer-pill">
           <button type="button" class="kb-toggle-btn on" id="kbToggleChat" data-kb-toggle="msgInput" aria-label="Alternar entre Teclado Zappo e teclado do celular">⌨️</button>
@@ -2938,6 +3034,10 @@
             <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm3.5-9a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zm-7 0a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zm3.5 6.5c2.33 0 4.31-1.46 5.11-3.5H6.89c.8 2.04 2.78 3.5 5.11 3.5z"/></svg>
           </button>
           <textarea id="msgInput" rows="1" maxlength="500" placeholder="Mensagem" aria-label="Mensagem" enterkeyhint="send"></textarea>
+          <button type="button" class="chat-photo-btn" id="chatPhotoBtn" aria-label="Enviar foto da galeria ou da câmera">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4zM9 2 7.17 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-3.17L15 2H9zm3 15a5 5 0 1 1 0-10 5 5 0 0 1 0 10z"/></svg>
+          </button>
+          <input type="file" class="photo-file-input" id="chatPhotoInput" accept="image/*" aria-label="Escolher foto para enviar">
         </div>
         <button type="submit" class="send-btn" id="sendBtn" aria-label="Enviar mensagem">
           <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="margin-left:2px"><path d="M3.4 20.4 21.85 12 3.4 3.6l-.01 6.53L14 12 3.39 13.87z"/></svg>
@@ -2963,7 +3063,14 @@
           <span class="composer-avatar" id="feedMyAvatar" aria-hidden="true">?</span>
           <textarea id="feedInput" rows="2" maxlength="280" placeholder="Como está sendo seu dia? Conta pra galera…" aria-label="Como está sendo seu dia?"></textarea>
         </div>
+        <div class="photo-staged feed-photo-preview" id="feedPhotoPreview">
+          <img id="feedPhotoPreviewImg" alt="Foto escolhida para publicar">
+          <div class="ps-text"><strong>Foto pronta para publicar 📷</strong><span>Escreva algo se quiser, ou publique só a foto.</span></div>
+          <button type="button" class="photo-remove-btn" id="feedPhotoRemove" aria-label="Tirar esta foto">✕</button>
+        </div>
         <div class="feed-composer-foot">
+          <button type="button" class="feed-photo-btn" id="feedPhotoBtn" aria-label="Publicar foto da galeria ou da câmera">📷 Foto</button>
+          <input type="file" class="photo-file-input" id="feedPhotoInput" accept="image/*" aria-label="Escolher foto para publicar">
           <span class="feed-count" id="feedCount">0/280</span>
           <button type="button" class="kb-feed-btn" data-kb-toggle="feedInput" aria-label="Alternar entre Teclado Zappo e teclado do celular">⌨️ Teclado</button>
           <button type="button" class="btn-publish" id="publishBtn" disabled>Publicar</button>
@@ -3229,6 +3336,31 @@
     </div>
   </div>
 
+  <!-- Foto ampliada em tela cheia -->
+  <div class="photo-viewer" id="photoViewer" role="dialog" aria-modal="true" aria-label="Foto ampliada">
+    <div class="photo-viewer-top">
+      <strong id="photoViewerTitle">Foto</strong>
+      <button type="button" class="photo-viewer-close" id="photoViewerClose" aria-label="Fechar foto">✕</button>
+    </div>
+    <div class="photo-viewer-body" id="photoViewerBody">
+      <img id="photoViewerImg" alt="Foto ampliada">
+    </div>
+  </div>
+
+  <!-- Confirmar minha foto de perfil -->
+  <div class="sheet-backdrop" id="photoConfirmBackdrop">
+    <div class="sheet center" role="dialog" aria-modal="true" aria-labelledby="photoConfirmTitle">
+      <div class="sheet-grip" aria-hidden="true"></div>
+      <h2 id="photoConfirmTitle">Sua foto de perfil</h2>
+      <p>É assim que ela vai aparecer para todo mundo. Se não gostar, cancele — sua foto atual continua.</p>
+      <img class="photo-confirm-img" id="photoConfirmImg" alt="Pré-visualização da sua foto de perfil">
+      <div class="sheet-actions">
+        <button type="button" class="btn-ghost" id="photoConfirmCancel">Cancelar</button>
+        <button type="button" class="btn-solid" id="photoConfirmUse">Usar esta foto</button>
+      </div>
+    </div>
+  </div>
+
   <!-- ===== Teclado próprio do Zappo ===== -->
   <div id="zappoKeyboard" aria-label="Teclado Zappo"></div>
 
@@ -3326,9 +3458,136 @@
     if (n < 1 || n > 24) return "";
     return "assets/avatares/avatar-" + m[1] + ".jpg";
   }
-  // Mostra avatar montado, foto realista, emoji ou inicial num círculo
-  function setAvatarContent(el, photo, emoji, name, custom){
+  /* ===== Fotos da pessoa (perfil, feed e conversa) =====
+     A foto é diminuída e comprimida no próprio aparelho antes de
+     enviar, então foto grande da câmera não trava nem estoura o
+     limite de tamanho de cada publicação/mensagem. */
+  function isFotoDataUrl(value, maxChars){
+    return typeof value === "string" && value.length <= (maxChars || 900000) &&
+      /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(value);
+  }
+  function fotoPerfilValida(value){
+    return isFotoDataUrl(value, 140000) ? value : "";
+  }
+  function fotoValida(value){
+    return isFotoDataUrl(value, 900000) ? value : "";
+  }
+  function fotoBytes(dataUrl){
+    var comma = String(dataUrl || "").indexOf(",");
+    if (comma === -1) return 0;
+    return Math.floor((dataUrl.length - comma - 1) * 3 / 4);
+  }
+  // Diminui/comprime a foto escolhida. Opções: square (perfil),
+  // maxSide (maior lado), targetBytes (tamanho alvo).
+  function prepararFoto(file, opts){
+    opts = opts || {};
+    var maxSide = opts.maxSide || 1080;
+    var target = opts.targetBytes || 350000;
+    return new Promise(function(resolve, reject){
+      if (!file || !/^image\//.test(file.type || "")){
+        reject(new Error("Escolha uma foto da galeria ou tire uma com a câmera 📷"));
+        return;
+      }
+      if (file.size > 30 * 1024 * 1024){
+        reject(new Error("Essa foto é grande demais. Escolha outra foto, por favor."));
+        return;
+      }
+      function desenhar(source, srcW, srcH){
+        try {
+          var scale = Math.min(1, maxSide / Math.max(srcW, srcH));
+          var w = Math.max(1, Math.round(srcW * scale));
+          var h = Math.max(1, Math.round(srcH * scale));
+          var sx = 0, sy = 0, sw = srcW, sh = srcH;
+          if (opts.square){
+            var side = Math.min(srcW, srcH);
+            sx = Math.round((srcW - side) / 2);
+            sy = Math.round((srcH - side) / 2);
+            sw = side; sh = side;
+            w = Math.min(maxSide, side); h = w;
+          }
+          var canvas = document.createElement("canvas");
+          var qualidade = 0.82;
+          var resultado = "";
+          for (var tentativa = 0; tentativa < 14; tentativa++){
+            canvas.width = w; canvas.height = h;
+            var ctx = canvas.getContext("2d");
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(0, 0, w, h);
+            ctx.drawImage(source, sx, sy, sw, sh, 0, 0, w, h);
+            resultado = canvas.toDataURL("image/jpeg", qualidade);
+            if (fotoBytes(resultado) <= target) break;
+            if (qualidade > 0.42) qualidade -= 0.1;
+            else {
+              w = Math.max(160, Math.round(w * 0.82));
+              h = opts.square ? w : Math.max(120, Math.round(h * 0.82));
+              qualidade = 0.72;
+            }
+          }
+          if (!resultado || fotoBytes(resultado) > 700000){
+            reject(new Error("Não consegui preparar essa foto. Tente outra foto, por favor."));
+            return;
+          }
+          resolve(resultado);
+        } catch (err) {
+          reject(new Error("Não consegui abrir essa foto. Tente outra foto da galeria, por favor."));
+        }
+      }
+      function viaImagem(){
+        var url = URL.createObjectURL(file);
+        var img = new Image();
+        img.onload = function(){
+          desenhar(img, img.naturalWidth, img.naturalHeight);
+          setTimeout(function(){ URL.revokeObjectURL(url); }, 500);
+        };
+        img.onerror = function(){
+          URL.revokeObjectURL(url);
+          reject(new Error("Não consegui abrir essa foto. Tente outra foto da galeria, por favor."));
+        };
+        img.src = url;
+      }
+      if (window.createImageBitmap){
+        try {
+          window.createImageBitmap(file, { imageOrientation:"from-image" })
+            .then(function(bitmap){
+              desenhar(bitmap, bitmap.width, bitmap.height);
+              if (bitmap.close) bitmap.close();
+            })
+            .catch(viaImagem);
+          return;
+        } catch (err) {}
+      }
+      viaImagem();
+    });
+  }
+  // Foto ampliada em tela cheia (o voltar do celular fecha ela primeiro)
+  var photoViewerSrc = "";
+  function openPhotoViewer(src, title){
+    if (!fotoValida(src) && !fotoPerfilValida(src)) return;
+    photoViewerSrc = src;
+    document.getElementById("photoViewerImg").src = src;
+    document.getElementById("photoViewerTitle").textContent = title || "Foto";
+    closeKeyboard();
+    document.getElementById("photoViewer").classList.add("open");
+    navPush(navLayerDesc("photo"));
+  }
+  function closePhotoViewer(){
+    document.getElementById("photoViewer").classList.remove("open");
+    document.getElementById("photoViewerImg").removeAttribute("src");
+    photoViewerSrc = "";
+  }
+  // Mostra minha foto, avatar montado, foto realista, emoji ou inicial
+  function setAvatarContent(el, photo, emoji, name, custom, fotoPerfil){
     el.innerHTML = "";
+    if (fotoPerfilValida(fotoPerfil)){
+      var minha = document.createElement("img");
+      minha.src = fotoPerfil;
+      minha.alt = "";
+      minha.loading = "lazy";
+      minha.decoding = "async";
+      minha.draggable = false;
+      el.appendChild(minha);
+      return;
+    }
     if (custom && sanitizeCustom(custom)){
       el.innerHTML = customAvatarSVG(custom);
       return;
@@ -3699,12 +3958,12 @@
       relAvatar.className = "rel-avatar";
       relAvatar.setAttribute("aria-hidden", "true");
       if (details.partnerIsMe && profile){
-        setAvatarContent(relAvatar, profile.photo, profile.emoji, profile.name, profile.custom);
+        setAvatarContent(relAvatar, profile.photo, profile.emoji, profile.name, profile.custom, profile.fotoPerfil);
         relAvatar.style.background = profile.color || colorFor(profile.name);
       } else {
         var partnerPerson = personByUsername(details.partnerUsername);
         if (partnerPerson){
-          setAvatarContent(relAvatar, partnerPerson.photo, partnerPerson.emoji, partnerPerson.name, partnerPerson.custom);
+          setAvatarContent(relAvatar, partnerPerson.photo, partnerPerson.emoji, partnerPerson.name, partnerPerson.custom, partnerPerson.fotoPerfil);
           relAvatar.style.background = partnerPerson.color;
         } else {
           relAvatar.textContent = "❤️";
@@ -3815,6 +4074,7 @@
       time: String(raw.time || "").slice(0, 8),
       dayLabel: String(raw.dayLabel || "").slice(0, 20),
       text: deleted ? "" : String(raw.text || "").slice(0, 500),
+      foto: deleted ? "" : fotoValida(raw.foto),
       own: raw.own === true,
       deleted: deleted,
       pending: raw.pending === true,
@@ -3906,7 +4166,8 @@
   function roomSignature(list){
     return list.map(function(m){
       return m.id + "|" + (m.deleted ? "d" : "") + (m.pending ? "p" : "") +
-        (m.failed ? "f" : "") + "|" + m.text.length;
+        (m.failed ? "f" : "") + "|" + m.text.length +
+        "|" + (m.foto ? m.foto.length : 0);
     }).join(";");
   }
   function mergeRoomMessages(roomId, serverMessages){
@@ -4050,7 +4311,9 @@
         txt.textContent = last.deleted
           ? "🚫 Mensagem apagada"
           : (last.failed ? "⚠️ Não enviada — " : last.pending ? "🕐 Enviando — " : "") +
-            (last.own ? "Você" : last.who) + ": " + trPreviewText(last.text);
+            (last.own ? "Você" : last.who) + ": " +
+            (last.foto ? "📷 Foto" + (last.text ? " · " : "") : "") +
+            trPreviewText(last.text);
         prev.appendChild(txt);
       } else {
         var txt2 = document.createElement("span");
@@ -4104,6 +4367,7 @@
         p.token = typeof p.token === "string" ? p.token : "";
         p.uid = typeof p.uid === "string" ? p.uid : "";
         p.lang = typeof p.lang === "string" ? p.lang : "";
+        p.fotoPerfil = fotoPerfilValida(p.fotoPerfil);
         return p;
       }
     } catch (err) {}
@@ -4120,6 +4384,7 @@
       emoji: profile.emoji || "",
       avatar: profile.avatar || "",
       photo: profile.photo || "",
+      fotoPerfil: fotoPerfilValida(profile.fotoPerfil),
       custom: sanitizeCustom(profile.custom),
       extras: normalizeExtras(profile.extras),
       token: profile.token || "",
@@ -4136,6 +4401,7 @@
       emoji: profile.emoji || "",
       avatar: profile.avatar || "",
       photo: profile.photo || "",
+      fotoPerfil: fotoPerfilValida(profile.fotoPerfil),
       custom: sanitizeCustom(profile.custom),
       extras: normalizeExtras(profile.extras),
       lang: profile.lang || ""
@@ -4165,6 +4431,7 @@
   var navDisplayedDesc = null; // tela + janela exibidas agora
   var navBuilderCallback = null; // callback retido p/ reabrir o montar avatar
   var navConfirm = null;      // confirmação retida p/ reabrir ao avançar
+  var photoConfirmState = null; // foto de perfil aguardando confirmação
 
   function navClone(desc){
     return desc ? JSON.parse(JSON.stringify(desc)) : null;
@@ -4321,6 +4588,8 @@
           !pendingDeleteMessage) return base;
       if (desc.layer === "trPreview" &&
           (typeof trPreviewState === "undefined" || !trPreviewState)) return base;
+      if (desc.layer === "photo" && !photoViewerSrc) return base;
+      if (desc.layer === "photoConfirm" && !photoConfirmState) return base;
       if (desc.layer === "keyboard" &&
           (!desc.targetId || !document.getElementById(desc.targetId))) return base;
       var out = navClone(desc);
@@ -4361,7 +4630,8 @@
     messageOptions:"messageOptionsBackdrop",
     deleteMessage:"deleteMessageBackdrop",
     langSheet:"langSheetBackdrop", trPreview:"trPreview",
-    newRoom:"sheetBackdrop", emoji:"emojiPanel", keyboard:"zappoKeyboard"
+    newRoom:"sheetBackdrop", emoji:"emojiPanel", keyboard:"zappoKeyboard",
+    photo:"photoViewer", photoConfirm:"photoConfirmBackdrop"
   };
   function navLayerIsOpen(layer){
     var el = document.getElementById(NAV_LAYER_ELS[layer] || "");
@@ -4370,6 +4640,8 @@
   function navHideLayer(layer){
     var el = document.getElementById(NAV_LAYER_ELS[layer] || "");
     if (el) el.classList.remove("open");
+    if (layer === "photo") closePhotoViewer();
+    if (layer === "photoConfirm") photoConfirmState = null;
     if (layer === "emoji") emojiBtn.setAttribute("aria-expanded", "false");
     if (layer === "keyboard"){
       var app = document.getElementById("app");
@@ -4413,6 +4685,16 @@
       if (pendingDeleteMessage){
         messageOptionsBackdrop.classList.remove("open");
         deleteMessageBackdrop.classList.add("open");
+      }
+    } else if (desc.layer === "photo"){
+      if (photoViewerSrc){
+        document.getElementById("photoViewerImg").src = photoViewerSrc;
+        document.getElementById("photoViewer").classList.add("open");
+      }
+    } else if (desc.layer === "photoConfirm"){
+      if (photoConfirmState){
+        document.getElementById("photoConfirmImg").src = photoConfirmState.src;
+        document.getElementById("photoConfirmBackdrop").classList.add("open");
       }
     }
   }
@@ -4643,7 +4925,7 @@
       ? "Seu e-mail é a sua conta e não muda por aqui"
       : "Preencha seu e-mail para ele ficar salvo neste aparelho";
     document.getElementById("profileHeadSub").textContent = "@" + profile.username;
-    profPicker.set(profile.color, profile.emoji, profile.avatar, profile.photo, profile.custom);
+    profPicker.set(profile.color, profile.emoji, profile.avatar, profile.photo, profile.custom, profile.fotoPerfil);
     populateProfileExtras();
     renderBlockedList();
     trRefreshProfileUI();
@@ -4661,7 +4943,7 @@
   }
   function applyProfile(){
     myName = profile.name;
-    setAvatarContent(myAvatar, profile.photo, profile.emoji, profile.name, profile.custom);
+    setAvatarContent(myAvatar, profile.photo, profile.emoji, profile.name, profile.custom, profile.fotoPerfil);
     myAvatar.style.background = profile.color || colorFor(profile.name);
     profileNameEl.textContent = profile.name;
     var details = ownPublicDetails();
@@ -4684,7 +4966,7 @@
   var AVATAR_COLORS = ["#00a884","#008069","#25a244","#7c4dff","#e07b1f","#e0455a","#2563eb","#009688"];
   var AVATAR_EMOJIS = ["😀","😎","🥳","🔥","⚽","🎮","🎵","❤️","🌎","⭐"];
   function buildAvatarPicker(container, getName){
-    var state = { color: AVATAR_COLORS[0], emoji: "", avatar: "", photo: "", custom: null };
+    var state = { color: AVATAR_COLORS[0], emoji: "", avatar: "", photo: "", custom: null, fotoPerfil: "" };
     container.innerHTML = "";
 
     var title = document.createElement("div");
@@ -4703,6 +4985,69 @@
       label.textContent = text;
       container.appendChild(label);
     }
+    var myPhotoBtn = document.createElement("button");
+    myPhotoBtn.type = "button";
+    myPhotoBtn.className = "my-photo-btn";
+    myPhotoBtn.setAttribute("aria-label", "Usar minha foto da galeria ou da câmera");
+    var myPhotoMini = document.createElement("span");
+    myPhotoMini.className = "mini";
+    myPhotoMini.setAttribute("aria-hidden", "true");
+    myPhotoMini.textContent = "📷";
+    var myPhotoTxt = document.createElement("span");
+    myPhotoTxt.textContent = "📷 Usar minha foto";
+    myPhotoBtn.appendChild(myPhotoMini);
+    myPhotoBtn.appendChild(myPhotoTxt);
+    container.appendChild(myPhotoBtn);
+    var myPhotoHint = document.createElement("p");
+    myPhotoHint.className = "build-avatar-hint";
+    myPhotoHint.textContent = "Escolha uma foto da galeria ou tire uma com a câmera. Você vê como fica antes de confirmar — e pode voltar para um avatar quando quiser.";
+    container.appendChild(myPhotoHint);
+    var myPhotoInput = document.createElement("input");
+    myPhotoInput.type = "file";
+    myPhotoInput.accept = "image/*";
+    myPhotoInput.className = "photo-file-input";
+    myPhotoInput.setAttribute("aria-label", "Escolher minha foto de perfil");
+    container.appendChild(myPhotoInput);
+    myPhotoBtn.addEventListener("click", function(){ myPhotoInput.click(); });
+    myPhotoInput.addEventListener("change", function(){
+      var file = myPhotoInput.files && myPhotoInput.files[0];
+      myPhotoInput.value = "";
+      if (!file) return;
+      myPhotoBtn.disabled = true;
+      myPhotoTxt.textContent = "⏳ Preparando sua foto…";
+      prepararFoto(file, { square:true, maxSide:256, targetBytes:60000 })
+        .then(function(src){
+          myPhotoBtn.disabled = false;
+          refresh();
+          photoConfirmState = {
+            src: src,
+            apply: function(){
+              state.fotoPerfil = src;
+              state.custom = null;
+              state.photo = "";
+              state.avatar = "";
+              refresh();
+              if (container.id === "profAvatarPicker" &&
+                  typeof updateProfileCompletionUI === "function"){
+                updateProfileCompletionUI();
+              }
+              showToast(container.id === "profAvatarPicker"
+                ? "Foto escolhida 📷 Toque em Salvar perfil para confirmar."
+                : "Foto escolhida 📷");
+            }
+          };
+          document.getElementById("photoConfirmImg").src = src;
+          closeKeyboard();
+          document.getElementById("photoConfirmBackdrop").classList.add("open");
+          navPush(navLayerDesc("photoConfirm"));
+        })
+        .catch(function(err){
+          myPhotoBtn.disabled = false;
+          refresh();
+          showToast("⚠️ " + (err && err.message ? err.message
+            : "Não consegui abrir essa foto. Tente outra foto, por favor."));
+        });
+    });
     var buildBtn = document.createElement("button");
     buildBtn.type = "button";
     buildBtn.className = "build-avatar-btn";
@@ -4724,18 +5069,31 @@
         state.custom = chosen;
         state.photo = "";
         state.avatar = "";
+        state.fotoPerfil = "";
         refresh();
       });
     });
 
     function refresh(){
       preview.style.background = state.color;
-      setAvatarContent(preview, state.photo, state.emoji, getName(), state.custom);
+      setAvatarContent(preview, state.photo, state.emoji, getName(), state.custom, state.fotoPerfil);
       buildMini.innerHTML = customAvatarSVG(state.custom || DEFAULT_CUSTOM);
       buildTxt.textContent = state.custom ? "🎨 Meu avatar montado — tocar para mudar" : "🎨 Montar meu avatar";
+      myPhotoBtn.classList.toggle("selected", !!state.fotoPerfil);
+      myPhotoTxt.textContent = state.fotoPerfil
+        ? "📷 Minha foto — tocar para trocar" : "📷 Usar minha foto";
+      myPhotoMini.innerHTML = "";
+      if (state.fotoPerfil){
+        var miniImg = document.createElement("img");
+        miniImg.src = state.fotoPerfil;
+        miniImg.alt = "";
+        myPhotoMini.appendChild(miniImg);
+      } else {
+        myPhotoMini.textContent = "📷";
+      }
       var buttons = container.querySelectorAll(".swatch,.avatar-option");
       buttons.forEach(function(b){
-        var selected = !state.custom && (
+        var selected = !state.custom && !state.fotoPerfil && (
           (b.dataset.kind === "photo" && b.dataset.value === state.photo && !!state.photo) ||
           (b.dataset.kind === "avatar" && b.dataset.value === state.avatar && !!state.avatar && !state.photo) ||
           (b.dataset.kind === "color" && b.dataset.value === state.color && !state.avatar && !state.photo) ||
@@ -4765,6 +5123,7 @@
         state.photo = av.id;
         state.avatar = "";
         state.custom = null;
+        state.fotoPerfil = "";
         refresh();
       });
       photoGallery.appendChild(b);
@@ -4786,6 +5145,7 @@
       b.addEventListener("click", function(){
         state.photo = "";
         state.custom = null;
+        state.fotoPerfil = "";
         state.avatar = av.id;
         state.emoji = av.emoji;
         state.color = av.color;
@@ -4806,7 +5166,7 @@
       b.dataset.kind = "color";
       b.dataset.value = c;
       b.setAttribute("aria-label", "Cor do avatar");
-      b.addEventListener("click", function(){ state.photo = ""; state.avatar = ""; state.custom = null; state.color = c; refresh(); });
+      b.addEventListener("click", function(){ state.photo = ""; state.avatar = ""; state.custom = null; state.fotoPerfil = ""; state.color = c; refresh(); });
       colorRow.appendChild(b);
     });
     container.appendChild(colorRow);
@@ -4821,7 +5181,7 @@
     initialBtn.dataset.kind = "emoji";
     initialBtn.dataset.value = "";
     initialBtn.setAttribute("aria-label", "Usar a inicial do nome");
-    initialBtn.addEventListener("click", function(){ state.photo = ""; state.avatar = ""; state.custom = null; state.emoji = ""; refresh(); });
+    initialBtn.addEventListener("click", function(){ state.photo = ""; state.avatar = ""; state.custom = null; state.fotoPerfil = ""; state.emoji = ""; refresh(); });
     emojiRow.appendChild(initialBtn);
     AVATAR_EMOJIS.forEach(function(e){
       var b = document.createElement("button");
@@ -4831,25 +5191,57 @@
       b.dataset.kind = "emoji";
       b.dataset.value = e;
       b.setAttribute("aria-label", "Emoji do avatar " + e);
-      b.addEventListener("click", function(){ state.photo = ""; state.avatar = ""; state.custom = null; state.emoji = e; refresh(); });
+      b.addEventListener("click", function(){ state.photo = ""; state.avatar = ""; state.custom = null; state.fotoPerfil = ""; state.emoji = e; refresh(); });
       emojiRow.appendChild(b);
     });
     container.appendChild(emojiRow);
 
     refresh();
     return {
-      get: function(){ return { color: state.color, emoji: state.emoji, avatar: state.avatar, photo: state.photo, custom: sanitizeCustom(state.custom) }; },
-      set: function(color, emoji, avatar, photo, custom){
+      get: function(){ return { color: state.color, emoji: state.emoji, avatar: state.avatar, photo: state.photo, custom: sanitizeCustom(state.custom), fotoPerfil: fotoPerfilValida(state.fotoPerfil) }; },
+      set: function(color, emoji, avatar, photo, custom, fotoPerfil){
         if (color) state.color = color;
         state.emoji = emoji || "";
         state.avatar = avatar || "";
         state.photo = photo || "";
         state.custom = sanitizeCustom(custom);
+        state.fotoPerfil = fotoPerfilValida(fotoPerfil);
         refresh();
       },
       refresh: refresh
     };
   }
+
+  /* Confirmar/cancelar minha foto de perfil + fechar foto ampliada */
+  function closePhotoConfirm(){
+    document.getElementById("photoConfirmBackdrop").classList.remove("open");
+    photoConfirmState = null;
+  }
+  document.getElementById("photoConfirmCancel").addEventListener("click", function(){
+    navCloseLayer("photoConfirm", closePhotoConfirm);
+  });
+  document.getElementById("photoConfirmBackdrop").addEventListener("click", function(e){
+    if (e.target === e.currentTarget) navCloseLayer("photoConfirm", closePhotoConfirm);
+  });
+  document.getElementById("photoConfirmUse").addEventListener("click", function(){
+    var pending = photoConfirmState;
+    if (pending && pending.apply) pending.apply();
+    navCloseLayer("photoConfirm", closePhotoConfirm);
+  });
+  document.getElementById("photoViewerClose").addEventListener("click", function(){
+    navCloseLayer("photo", closePhotoViewer);
+  });
+  document.getElementById("photoViewerBody").addEventListener("click", function(e){
+    if (e.target === e.currentTarget) navCloseLayer("photo", closePhotoViewer);
+  });
+  document.addEventListener("keydown", function(e){
+    if (e.key !== "Escape") return;
+    if (document.getElementById("photoViewer").classList.contains("open")){
+      navCloseLayer("photo", closePhotoViewer);
+    } else if (document.getElementById("photoConfirmBackdrop").classList.contains("open")){
+      navCloseLayer("photoConfirm", closePhotoConfirm);
+    }
+  });
 
   var regNameIn  = document.getElementById("regName");
   var regUserIn  = document.getElementById("regUser");
@@ -4984,6 +5376,8 @@
       emoji: raw.emoji || fallback.emoji || "",
       avatar: raw.avatar || fallback.avatar || "",
       photo: raw.photo || fallback.photo || "",
+      fotoPerfil: fotoPerfilValida(
+        raw.fotoPerfil !== undefined ? raw.fotoPerfil : fallback.fotoPerfil),
       custom: sanitizeCustom(raw.custom || fallback.custom),
       extras: normalizeExtras(raw.extras || fallback.extras),
       lang: raw.lang || fallback.lang || "",
@@ -4997,6 +5391,9 @@
     blockedByMe = {};
     blockedMe = {};
     feedPosts = [];
+    feedFoto = "";
+    if (typeof refreshFeedComposer === "function") refreshFeedComposer();
+    if (typeof clearChatFoto === "function") clearChatFoto();
     privateState = {};
     gameInvites = [];
     relIncoming = null;
@@ -5040,7 +5437,7 @@
     regNameIn.value = saved.name || "";
     regUserIn.value = saved.username || "";
     regEmailIn.value = saved.email || "";
-    regPicker.set(saved.color, saved.emoji, saved.avatar, saved.photo, saved.custom);
+    regPicker.set(saved.color, saved.emoji, saved.avatar, saved.photo, saved.custom, saved.fotoPerfil);
     var note = document.getElementById("registerNote");
     if (note){
       note.textContent = "👋 Que bom te ver, " + firstName(saved.name) +
@@ -5085,7 +5482,7 @@
     var fallback = {
       name:name, username:username, email:email,
       color:avatar.color, emoji:avatar.emoji, avatar:avatar.avatar,
-      photo:avatar.photo, custom:avatar.custom,
+      photo:avatar.photo, fotoPerfil:avatar.fotoPerfil, custom:avatar.custom,
       extras: pendingMigration ? normalizeExtras(pendingMigration.extras)
                                : normalizeExtras(null),
       lang: (typeof trState !== "undefined" ? trState.lang : "")
@@ -5097,6 +5494,7 @@
     var payloadProfile = {
       name:fallback.name, username:username, color:fallback.color,
       emoji:fallback.emoji, avatar:fallback.avatar, photo:fallback.photo,
+      fotoPerfil:fallback.fotoPerfil,
       custom:fallback.custom, extras:fallback.extras, lang:fallback.lang
     };
     setAuthBusy("registerForm", true, "Criando sua conta…",
@@ -5207,7 +5605,7 @@
     var avatar = profPicker.get();
     var previewAvatar = document.getElementById("publicPreviewAvatar");
     setAvatarContent(previewAvatar, avatar.photo, avatar.emoji,
-      profNameIn.value || profile.name, avatar.custom);
+      profNameIn.value || profile.name, avatar.custom, avatar.fotoPerfil);
     previewAvatar.style.background = avatar.color || colorFor(profile.name);
     document.getElementById("publicPreviewName").textContent =
       profNameIn.value.trim() || profile.name;
@@ -5356,7 +5754,7 @@
       var av = document.createElement("span");
       av.className = "ps-avatar";
       av.setAttribute("aria-hidden", "true");
-      setAvatarContent(av, person.photo, person.emoji, person.name, person.custom);
+      setAvatarContent(av, person.photo, person.emoji, person.name, person.custom, person.fotoPerfil);
       av.style.background = person.color;
       var main = document.createElement("span");
       var strong = document.createElement("strong");
@@ -5481,6 +5879,7 @@
     profile = {
       name: collected.name, username: collected.username, email: collected.email,
       color: avatar.color, emoji: avatar.emoji, avatar: avatar.avatar, photo: avatar.photo,
+      fotoPerfil: avatar.fotoPerfil,
       custom: avatar.custom, extras: collected.extras,
       token: profile.token || "", uid: profile.uid || "", lang: profile.lang || ""
     };
@@ -5748,6 +6147,7 @@
   /* ----- entrar / sair da sala ----- */
   function enterRoom(room){
     if (!ensureProfile()) return;
+    if (typeof clearChatFoto === "function") clearChatFoto();
     document.getElementById("chatBlockBtn").classList.remove("show");
     chatMode = "sala";
     currentPerson = null;
@@ -5790,6 +6190,7 @@
       showToast("🤝 Vocês ainda não são amigos. Mande uma solicitação e, quando " + firstName(person.name) + " aceitar, o privado libera!");
       return;
     }
+    if (typeof clearChatFoto === "function") clearChatFoto();
     document.getElementById("chatBlockBtn").classList.add("show");
     document.getElementById("chatBlockBtn").setAttribute("aria-label", "Bloquear " + person.name);
     chatMode = "privado";
@@ -5803,7 +6204,7 @@
 
     var chatAvatar = document.getElementById("chatAvatar");
     chatAvatar.style.background = person.color;
-    setAvatarContent(chatAvatar, person.photo, person.emoji, person.name, person.custom);
+    setAvatarContent(chatAvatar, person.photo, person.emoji, person.name, person.custom, person.fotoPerfil);
     chatAvatar.setAttribute("aria-label", "Ver perfil de " + person.name);
     document.getElementById("chatTitleBtn").setAttribute("aria-label", "Ver perfil de " + person.name);
     document.getElementById("chatRoomName").textContent = person.name;
@@ -5828,6 +6229,7 @@
           username: m.from === "me" ? (profile ? profile.username : "") : currentPerson.username,
           time: m.time, ts: m.ts || 0, dayLabel: m.dayLabel || "",
           text: m.deleted ? "" : m.text,
+          foto: m.deleted ? "" : fotoValida(m.foto),
           kind: m.kind, game: m.game, status: m.status, id: m.id,
           person: currentPerson.name, personUsername: currentPerson.username,
           own: m.from === "me",
@@ -5872,7 +6274,7 @@
     av.className = "msg-avatar";
     av.setAttribute("aria-hidden", "true");
     if (typingPerson){
-      setAvatarContent(av, typingPerson.photo, typingPerson.emoji, lastWho, typingPerson.custom);
+      setAvatarContent(av, typingPerson.photo, typingPerson.emoji, lastWho, typingPerson.custom, typingPerson.fotoPerfil);
       av.style.background = typingPerson.color;
     } else {
       setAvatarContent(av, "", "", lastWho);
@@ -6024,8 +6426,10 @@
     wrap.className = "msg" + (own ? " own" : "") + (firstOfGroup ? " first" : "");
     if (m.id) wrap.dataset.messageId = m.id;
 
+    var hasFoto = !deleted && !!fotoValida(m.foto);
     var bubble = document.createElement("div");
-    bubble.className = "bubble" + (deleted ? " deleted" : "");
+    bubble.className = "bubble" + (deleted ? " deleted" : "") +
+      (hasFoto ? " has-photo" : "");
     if (deleted) bubble.setAttribute("aria-label", "Esta mensagem foi apagada às " + (m.time || ""));
 
     if (!own && firstOfGroup){
@@ -6058,12 +6462,32 @@
       warn.setAttribute("aria-label", "não enviada");
       meta.appendChild(warn);
     } else if (own && !deleted) meta.appendChild(ticksSvg());
-    bubble.appendChild(meta);
+    if (!hasFoto) bubble.appendChild(meta);
+
+    if (hasFoto){
+      var fotoBtn = document.createElement("button");
+      fotoBtn.type = "button";
+      fotoBtn.className = "msg-photo";
+      fotoBtn.setAttribute("aria-label",
+        "Ampliar foto de " + (own ? "você" : m.who));
+      var fotoImg = document.createElement("img");
+      fotoImg.src = m.foto;
+      fotoImg.alt = "Foto enviada por " + (own ? "você" : m.who);
+      fotoImg.loading = "lazy";
+      fotoImg.decoding = "async";
+      fotoBtn.appendChild(fotoImg);
+      fotoBtn.addEventListener("click", function(e){
+        e.stopPropagation();
+        openPhotoViewer(m.foto, "Foto de " + (own ? "você" : m.who));
+      });
+      bubble.appendChild(fotoBtn);
+    }
 
     var text = document.createElement("span");
     text.className = "text";
     text.textContent = deleted ? "🚫 Esta mensagem foi apagada" : m.text;
-    bubble.appendChild(text);
+    if (deleted || m.text) bubble.appendChild(text);
+    if (hasFoto) bubble.appendChild(meta);
 
     if (!deleted && own && m.failed){
       var retryBtn = document.createElement("button");
@@ -6080,10 +6504,10 @@
       bubble.appendChild(retryBtn);
     }
 
-    var trCtl = deleted ? null : trAttach(text, m.text);
+    var trCtl = (deleted || !m.text) ? null : trAttach(text, m.text);
     if (!deleted){
       if (own || trCtl){
-        bubble.style.paddingRight = "27px";
+        if (!hasFoto) bubble.style.paddingRight = "27px";
         var menuBtn = document.createElement("button");
         menuBtn.type = "button";
         menuBtn.className = "msg-menu-btn";
@@ -6104,7 +6528,7 @@
         pressTimer = null;
       };
       bubble.addEventListener("pointerdown", function(e){
-        if (e.target.closest(".msg-menu-btn,.who,.tr-badge-btn")) return;
+        if (e.target.closest(".msg-menu-btn,.who,.tr-badge-btn,.msg-photo")) return;
         clearPress();
         pressTimer = setTimeout(function(){
           pressTimer = null;
@@ -6140,10 +6564,10 @@
     av.className = "msg-avatar" + (firstOfGroup ? "" : " spacer");
     if (firstOfGroup){
       if (own){
-        setAvatarContent(av, profile && profile.photo, profile && profile.emoji, myName, profile && profile.custom);
+        setAvatarContent(av, profile && profile.photo, profile && profile.emoji, myName, profile && profile.custom, profile && profile.fotoPerfil);
         av.style.background = (profile && profile.color) || colorFor(myName);
       } else if (avPerson){
-        setAvatarContent(av, avPerson.photo, avPerson.emoji, m.who, avPerson.custom);
+        setAvatarContent(av, avPerson.photo, avPerson.emoji, m.who, avPerson.custom, avPerson.fotoPerfil);
         av.style.background = avPerson.color;
       } else {
         setAvatarContent(av, "", "", m.who);
@@ -6270,8 +6694,10 @@
         return;
       }
       var oldText = stored.text;
+      var oldFoto = stored.foto || "";
       stored.deleted = true;
       stored.text = "";
+      stored.foto = "";
       chat.updated = Date.now();
       showTombstone({
         id:stored.id, who:myName, username:profile ? profile.username : "",
@@ -6286,6 +6712,7 @@
         .catch(function(err){
           stored.deleted = false;
           stored.text = oldText;
+          stored.foto = oldFoto;
           if (chatMode === "privado" && currentPerson &&
               currentPerson.username === pending.personUsername){
             renderMessages({ keepScroll:true, noAnim:true });
@@ -6303,6 +6730,7 @@
       if (roomMsg && roomMsg.own === true){
         roomMsg.deleted = true;
         roomMsg.text = "";
+        roomMsg.foto = "";
         roomMsg.failed = false;
         var deletedList = deletedRoomIds[pending.roomId] ||
           (deletedRoomIds[pending.roomId] = []);
@@ -6372,10 +6800,57 @@
     }
   });
 
+  var chatFoto = "";
+  var chatFotoBusy = false;
+  function refreshChatFoto(){
+    var preview = document.getElementById("chatPhotoPreview");
+    preview.classList.toggle("open", !!chatFoto);
+    if (chatFoto) document.getElementById("chatPhotoPreviewImg").src = chatFoto;
+    msgInput.placeholder = chatFoto ? "Legenda (opcional)" : "Mensagem";
+  }
+  function clearChatFoto(){
+    chatFoto = "";
+    refreshChatFoto();
+  }
+  document.getElementById("chatPhotoBtn").addEventListener("click", function(){
+    if (chatFotoBusy) return;
+    document.getElementById("chatPhotoInput").click();
+  });
+  document.getElementById("chatPhotoRemove").addEventListener("click", clearChatFoto);
+  document.getElementById("chatPhotoInput").addEventListener("change", function(e){
+    var file = e.target.files && e.target.files[0];
+    e.target.value = "";
+    if (!file) return;
+    chatFotoBusy = true;
+    var btn = document.getElementById("chatPhotoBtn");
+    btn.disabled = true;
+    showToast("⏳ Preparando foto…");
+    prepararFoto(file, { maxSide:1080, targetBytes:350000 })
+      .then(function(src){
+        chatFoto = src;
+        chatFotoBusy = false;
+        btn.disabled = false;
+        refreshChatFoto();
+        messagesEl.scrollTop = messagesEl.scrollHeight;
+        showToast("Foto pronta 📷 Escreva uma legenda se quiser e toque em enviar.");
+      })
+      .catch(function(err){
+        chatFotoBusy = false;
+        btn.disabled = false;
+        showToast("⚠️ " + (err && err.message ? err.message
+          : "Não consegui abrir essa foto. Tente outra foto, por favor."));
+      });
+  });
+
   composer.addEventListener("submit", function(e){
     e.preventDefault();
     var text = msgInput.value.trim().slice(0,500);
-    if (!text) return;
+    var foto = chatFoto;
+    if (chatFotoBusy){
+      showToast("⏳ Espera a foto ficar pronta…");
+      return;
+    }
+    if (!text && !foto) return;
     if (chatMode === "privado"){
       if (!currentPerson) return;
       if (!isFriend(currentPerson)){
@@ -6383,7 +6858,8 @@
         return;
       }
       hideTyping();
-      sendPrivateMessage(currentPerson, text);
+      if (foto) showToast("📷 Enviando foto…");
+      sendPrivateMessage(currentPerson, text, foto);
       finishSend();
       return;
     }
@@ -6394,9 +6870,10 @@
     var firstOfGroup = !list.length || list[list.length - 1].who !== myName;
     var msg = {
       id: makeMessageId("sala"), who: myName, time: nowTime(), dayLabel:"Hoje",
-      text: text, own:true, deleted:false, pending:true, failed:false,
+      text: text, foto: foto, own:true, deleted:false, pending:true, failed:false,
       sentAt: Date.now()
     };
+    if (foto) showToast("📷 Enviando foto…");
     list.push(msg);
     var el = messageEl(msg, firstOfGroup);
     el.classList.add("just-sent");
@@ -6412,6 +6889,7 @@
     messagesEl.scrollTo({ top: messagesEl.scrollHeight, behavior: "smooth" });
     trResetCompose();
     msgInput.value = "";
+    clearChatFoto();
     autoGrow();
     msgInput.focus();
   }
@@ -6565,12 +7043,12 @@
     av.className = "feed-avatar";
     av.setAttribute("aria-hidden", "true");
     if (own && profile){
-      setAvatarContent(av, profile.photo, profile.emoji, profile.name, profile.custom);
+      setAvatarContent(av, profile.photo, profile.emoji, profile.name, profile.custom, profile.fotoPerfil);
       av.style.background = profile.color || colorFor(profile.name);
     } else {
       var person = (username && personByUsername(username)) || personByName(who);
       if (person){
-        setAvatarContent(av, person.photo, person.emoji, person.name, person.custom);
+        setAvatarContent(av, person.photo, person.emoji, person.name, person.custom, person.fotoPerfil);
         av.style.background = person.color;
       } else {
         setAvatarContent(av, "", "", who);
@@ -6672,11 +7150,31 @@
     head.appendChild(whoBtn);
     card.appendChild(head);
 
-    var text = document.createElement("p");
-    text.className = "feed-post-text";
-    text.textContent = post.text;
-    card.appendChild(text);
-    trAttach(text, post.text);
+    if (fotoValida(post.foto)){
+      var photoBtn = document.createElement("button");
+      photoBtn.type = "button";
+      photoBtn.className = "feed-post-photo";
+      photoBtn.setAttribute("aria-label",
+        "Ampliar foto de " + (post.own ? "você" : post.who));
+      var photoImg = document.createElement("img");
+      photoImg.src = post.foto;
+      photoImg.alt = "Foto publicada por " + (post.own ? "você" : post.who);
+      photoImg.loading = "lazy";
+      photoImg.decoding = "async";
+      photoBtn.appendChild(photoImg);
+      photoBtn.addEventListener("click", function(){
+        openPhotoViewer(post.foto,
+          "Foto de " + (post.own ? "você" : post.who));
+      });
+      card.appendChild(photoBtn);
+    }
+    if (post.text){
+      var text = document.createElement("p");
+      text.className = "feed-post-text";
+      text.textContent = post.text;
+      card.appendChild(text);
+      trAttach(text, post.text);
+    }
 
     var allComments = (post.comments || []).filter(function(c){
       return c.own || !isHiddenUsername(c.username, c.who);
@@ -6827,7 +7325,7 @@
   function renderFeed(){
     if (profile){
       var myAv = document.getElementById("feedMyAvatar");
-      setAvatarContent(myAv, profile.photo, profile.emoji, profile.name, profile.custom);
+      setAvatarContent(myAv, profile.photo, profile.emoji, profile.name, profile.custom, profile.fotoPerfil);
       myAv.style.background = profile.color || colorFor(profile.name);
     }
     // Preserva rascunhos de comentario e caixas abertas ao atualizar.
@@ -6869,36 +7367,82 @@
     });
     if (scrollEl && oldScroll) scrollEl.scrollTop = oldScroll;
   }
-  feedInput.addEventListener("input", function(){
+  var feedFoto = "";
+  var feedFotoBusy = false;
+  function refreshFeedComposer(){
     feedCount.textContent = feedInput.value.length + "/280";
-    publishBtn.disabled = !feedInput.value.trim() || feedBusy;
+    publishBtn.disabled = feedBusy || feedFotoBusy ||
+      (!feedInput.value.trim() && !feedFoto);
+    var preview = document.getElementById("feedPhotoPreview");
+    preview.classList.toggle("open", !!feedFoto);
+    if (feedFoto){
+      document.getElementById("feedPhotoPreviewImg").src = feedFoto;
+    }
+  }
+  feedInput.addEventListener("input", refreshFeedComposer);
+  document.getElementById("feedPhotoBtn").addEventListener("click", function(){
+    if (!ensureProfile() || feedFotoBusy) return;
+    document.getElementById("feedPhotoInput").click();
   });
-  function publishToFeed(text){
-    return zappoApi({ acao:"publicar_feed", texto:String(text || "").slice(0, 280) });
+  document.getElementById("feedPhotoRemove").addEventListener("click", function(){
+    feedFoto = "";
+    refreshFeedComposer();
+  });
+  document.getElementById("feedPhotoInput").addEventListener("change", function(e){
+    var file = e.target.files && e.target.files[0];
+    e.target.value = "";
+    if (!file) return;
+    feedFotoBusy = true;
+    var btn = document.getElementById("feedPhotoBtn");
+    btn.disabled = true;
+    btn.textContent = "⏳ Preparando foto…";
+    refreshFeedComposer();
+    prepararFoto(file, { maxSide:1080, targetBytes:350000 })
+      .then(function(src){
+        feedFoto = src;
+        feedFotoBusy = false;
+        btn.disabled = false;
+        btn.textContent = "📷 Foto";
+        refreshFeedComposer();
+        showToast("Foto pronta 📷 Toque em Publicar quando quiser.");
+      })
+      .catch(function(err){
+        feedFotoBusy = false;
+        btn.disabled = false;
+        btn.textContent = "📷 Foto";
+        refreshFeedComposer();
+        showToast("⚠️ " + (err && err.message ? err.message
+          : "Não consegui abrir essa foto. Tente outra foto, por favor."));
+      });
+  });
+  function publishToFeed(text, foto){
+    return zappoApi({ acao:"publicar_feed",
+      texto:String(text || "").slice(0, 280), foto:fotoValida(foto) });
   }
   publishBtn.addEventListener("click", function(){
     var text = feedInput.value.trim().slice(0, 280);
-    if (!text || feedBusy || !ensureProfile()) return;
+    var foto = feedFoto;
+    if ((!text && !foto) || feedBusy || feedFotoBusy || !ensureProfile()) return;
     feedBusy = true;
     publishBtn.disabled = true;
-    publishBtn.textContent = "Publicando…";
-    publishToFeed(text)
+    publishBtn.textContent = foto ? "Enviando foto…" : "Publicando…";
+    publishToFeed(text, foto)
       .then(function(){
         feedBusy = false;
         publishBtn.textContent = "Publicar";
         feedInput.value = "";
-        feedCount.textContent = "0/280";
-        publishBtn.disabled = true;
+        feedFoto = "";
+        refreshFeedComposer();
         document.getElementById("feedScroll").scrollTop = 0;
-        showToast("Publicado no feed! 📰");
+        showToast(foto ? "Foto publicada no feed! 📷" : "Publicado no feed! 📰");
         refreshRealData({ force:true });
       })
       .catch(function(err){
         feedBusy = false;
         publishBtn.textContent = "Publicar";
-        publishBtn.disabled = !feedInput.value.trim();
+        refreshFeedComposer();
         showToast("⚠️ " + (err && err.message ? err.message
-          : "Não consegui publicar agora. Seu texto continua aí — confira a internet e tente de novo."));
+          : "Não consegui publicar agora. O que você escreveu e a foto continuam aí — confira a internet e tente de novo."));
       });
   });
 
@@ -6957,7 +7501,7 @@
     var avatar = document.createElement("span");
     avatar.className = "room-avatar";
     avatar.style.background = person.color;
-    setAvatarContent(avatar, person.photo, person.emoji, person.name, person.custom);
+    setAvatarContent(avatar, person.photo, person.emoji, person.name, person.custom, person.fotoPerfil);
     avatarBtn.appendChild(avatar);
     avatarBtn.addEventListener("click", function(e){
       e.stopPropagation();
@@ -7008,7 +7552,9 @@
     } else {
       txt.textContent = last
         ? (last.deleted ? "🚫 Mensagem apagada"
-          : (last.from === "me" ? "Você: " : "") + trPreviewText(last.text))
+          : (last.from === "me" ? "Você: " : "") +
+            (last.foto ? "📷 Foto" + (last.text ? " · " : "") : "") +
+            trPreviewText(last.text))
         : "@" + person.username + " · " +
           (details && details.partnerUsername ? relationshipText(details)
             : (person.status || "Toque para conversar"));
@@ -7045,7 +7591,7 @@
     var avatar = document.createElement("span");
     avatar.className = "room-avatar";
     avatar.style.background = person.color;
-    setAvatarContent(avatar, person.photo, person.emoji, person.name, person.custom);
+    setAvatarContent(avatar, person.photo, person.emoji, person.name, person.custom, person.fotoPerfil);
     avatarBtn.appendChild(avatar);
     avatarBtn.addEventListener("click", function(){ openPersonSheet(person); });
     top.appendChild(avatarBtn);
@@ -7219,7 +7765,7 @@
     var state = friendState(person);
     var av = document.getElementById("personSheetAvatar");
     av.style.background = person.color;
-    setAvatarContent(av, person.photo, person.emoji, person.name, person.custom);
+    setAvatarContent(av, person.photo, person.emoji, person.name, person.custom, person.fotoPerfil);
     document.getElementById("personSheetName").textContent = person.name;
     document.getElementById("personSheetUser").textContent = "@" + person.username;
     var statusLine = document.getElementById("personSheetStatus");
@@ -7321,7 +7867,7 @@
     personSheetOwn = true;
     var av = document.getElementById("personSheetAvatar");
     av.style.background = profile.color || colorFor(profile.name);
-    setAvatarContent(av, profile.photo, profile.emoji, profile.name, profile.custom);
+    setAvatarContent(av, profile.photo, profile.emoji, profile.name, profile.custom, profile.fotoPerfil);
     document.getElementById("personSheetName").textContent = profile.name;
     document.getElementById("personSheetUser").textContent = "@" + profile.username;
     document.getElementById("personSheetStatus").textContent =
@@ -10293,10 +10839,10 @@
       av.setAttribute("aria-hidden", "true");
       if (isMe){
         setAvatarContent(av, profile && profile.photo, profile && profile.emoji,
-          myName, profile && profile.custom);
+          myName, profile && profile.custom, profile && profile.fotoPerfil);
         av.style.background = (profile && profile.color) || colorFor(myName);
       } else {
-        setAvatarContent(av, person.photo, person.emoji, person.name, person.custom);
+        setAvatarContent(av, person.photo, person.emoji, person.name, person.custom, person.fotoPerfil);
         av.style.background = person.color;
       }
       box.appendChild(av);
@@ -10422,10 +10968,10 @@
     duoSeenReactions = {};
     var meta = GAME_META[gameId];
     var myAv = document.getElementById("duoMyAvatar");
-    setAvatarContent(myAv, profile.photo, profile.emoji, myName, profile.custom);
+    setAvatarContent(myAv, profile.photo, profile.emoji, myName, profile.custom, profile.fotoPerfil);
     myAv.style.background = profile.color || colorFor(myName);
     var personAv = document.getElementById("duoPersonAvatar");
-    setAvatarContent(personAv, person.photo, person.emoji, person.name, person.custom);
+    setAvatarContent(personAv, person.photo, person.emoji, person.name, person.custom, person.fotoPerfil);
     personAv.style.background = person.color;
     document.getElementById("duoTitle").textContent = meta.icon + " " + meta.name;
     document.getElementById("duoSub").textContent =
@@ -12850,6 +13396,7 @@
       username:String(raw.username || "").toLowerCase(),
       time:when.time, dayLabel:when.dayLabel,
       text:deleted ? "" : String(raw.texto || "").slice(0, 500),
+      foto:deleted ? "" : fotoValida(raw.foto),
       own:!!(profile && ((raw.uid && profile.uid && raw.uid === profile.uid) ||
         (raw.username && raw.username === profile.username))),
       deleted:deleted, pending:false, failed:false, sentAt:when.ts
@@ -12971,7 +13518,7 @@
   function fbDeleteRoomMessage(roomId, id){
     return fbDb().collection("rooms").doc(roomId)
       .collection("messages").doc(id)
-      .update({ apagada:true, texto:"" });
+      .update({ apagada:true, texto:"", foto:"" });
   }
   function postRoomMessage(room, msg, opts){
     opts = opts || {};
@@ -12984,11 +13531,14 @@
       return Promise.resolve(false);
     }
     var text = String(msg.text || "").slice(0, 500);
-    return fbDb().collection("rooms").doc(room.id).collection("messages").add({
+    var foto = fotoValida(msg.foto);
+    var docSala = {
       uid:user.uid, username:profile.username,
       nome:String(profile.name || myName || "").slice(0, 40),
       texto:text, apagada:false, criadoEm:fbServerTs()
-    }).then(function(ref){
+    };
+    if (foto) docSala.foto = foto;
+    return fbDb().collection("rooms").doc(room.id).collection("messages").add(docSala).then(function(ref){
       ownRoomIds[ref.id] = true;
       if (msg.deleted){
         var deletedList = deletedRoomIds[room.id] || (deletedRoomIds[room.id] = []);
@@ -13006,7 +13556,7 @@
       saveRooms();
       fbDb().collection("rooms").doc(room.id).set({
         nome:room.name, atualizadoEm:fbServerTs(),
-        ultimaMensagem:text.slice(0, 120),
+        ultimaMensagem:(foto && !text ? "📷 Foto" : text).slice(0, 120),
         ultimaPor:profile.username,
         totalMensagens:firebase.firestore.FieldValue.increment(1)
       }, { merge:true }).catch(function(){});
@@ -13019,8 +13569,9 @@
       msg.pending = false;
       msg.failed = true;
       if (viewingRoom(room.id)) renderMessages({ keepScroll:true, noAnim:true });
-      showToast(opts.failureToast ||
-        "⚠️ Não consegui enviar — confira a internet e toque em “tentar de novo” na mensagem. Seu texto ficou guardado aí.");
+      showToast(opts.failureToast || (msg.foto
+        ? "⚠️ Não consegui enviar a foto — confira a internet e toque em “tentar de novo” na mensagem. A foto ficou guardada aí."
+        : "⚠️ Não consegui enviar — confira a internet e toque em “tentar de novo” na mensagem. Seu texto ficou guardado aí."));
       return false;
     });
   }
@@ -13198,7 +13749,8 @@
             });
             return {
               post:{ chave:doc.id, usuario:data.username || "",
-                     texto:data.texto || "", quando:fbIso(data.criadoEm) },
+                     texto:data.texto || "", foto:fotoValida(data.foto),
+                     quando:fbIso(data.criadoEm) },
               comentarios:comentarios, curtidas:curtidas
             };
           });
@@ -13285,6 +13837,7 @@
               chave:doc.id, de:data.fromUsername || "",
               para:data.toUsername || "",
               texto:data.apagada ? "" : (data.texto || ""),
+              foto:data.apagada ? "" : fotoValida(data.foto),
               apagada:data.apagada === true,
               quando:fbIso(data.criadoEm)
             });
@@ -13310,13 +13863,16 @@
           if (!checks[0].exists || checks[0].data().status !== "aceita"){
             throw new Error("Só dá pra conversar no privado com amigos. Mande uma solicitação de amizade primeiro!");
           }
-          return db.collection("privateMessages").add({
+          var docPrivado = {
             participants:[myUid, otherUid],
             fromUid:myUid, toUid:otherUid,
             fromUsername:myUsername, toUsername:paraPrivado,
             texto:String(payload.texto || "").slice(0, 500),
             apagada:false, criadoEm:fbServerTs()
-          });
+          };
+          var fotoPrivado = fotoValida(payload.foto);
+          if (fotoPrivado) docPrivado.foto = fotoPrivado;
+          return db.collection("privateMessages").add(docPrivado);
         });
       }).then(function(ref){
         return { ok:true, chave:ref.id };
@@ -13325,17 +13881,20 @@
 
     if (acao === "apagar_privado"){
       return db.collection("privateMessages").doc(String(payload.chave || ""))
-        .update({ apagada:true, texto:"" })
+        .update({ apagada:true, texto:"", foto:"" })
         .then(function(){ return { ok:true }; })
         .catch(function(err){ throw fbErr(err); });
     }
 
     if (acao === "publicar_feed"){
-      return db.collection("feed").add({
+      var docFeed = {
         uid:myUid, username:myUsername,
         texto:String(payload.texto || "").slice(0, 280),
         criadoEm:fbServerTs()
-      }).then(function(ref){ return { ok:true, chave:ref.id }; })
+      };
+      var fotoFeed = fotoValida(payload.foto);
+      if (fotoFeed) docFeed.foto = fotoFeed;
+      return db.collection("feed").add(docFeed).then(function(ref){ return { ok:true, chave:ref.id }; })
         .catch(function(err){ throw fbErr(err); });
     }
     if (acao === "curtir_feed"){
@@ -13537,6 +14096,7 @@
       name: String(raw.name || raw.usuario || "Pessoa").slice(0, 40),
       username: String(raw.usuario || raw.username || "").toLowerCase(),
       photo: raw.photo || "",
+      fotoPerfil: fotoPerfilValida(raw.fotoPerfil),
       emoji: raw.emoji || "",
       color: /^#[0-9a-fA-F]{6}$/.test(String(raw.color || "")) ? raw.color
         : colorFor(String(raw.name || raw.usuario || "?")),
@@ -13654,6 +14214,7 @@
         own: p.usuario === me,
         ts: when.ts,
         text: String(p.texto || "").replace(/^'([=+\-@])/, "$1"),
+        foto: fotoValida(p.foto),
         likes: likesByPost[String(p.chave || p.id || "")] || 0,
         likedByMe: !!likedByMe[String(p.chave || p.id || "")],
         comments: (commentsByPost[String(p.chave || p.id || "")] || [])
@@ -13664,7 +14225,7 @@
 
     var signature = posts.map(function(p){
       return p.id + "|" + p.likes + "|" + (p.likedByMe ? 1 : 0) + "|" +
-        p.comments.length + "|" +
+        (p.foto ? p.foto.length : 0) + "|" + p.comments.length + "|" +
         (p.comments.length ? p.comments[p.comments.length - 1].text.length : 0);
     }).join(";");
     var changed = signature !== feedSignature;
@@ -13772,6 +14333,7 @@
         from:m.de === me ? "me" : "them",
         time:when.time, ts:when.ts, dayLabel:when.dayLabel,
         text:m.apagada ? "" : String(m.texto || "").replace(/^'([=+\-@])/, "$1"),
+        foto:m.apagada ? "" : fotoValida(m.foto),
         deleted:m.apagada === true, pending:false, failed:false
       };
       grouped[other].push(msg);
@@ -14014,6 +14576,7 @@
               id:String(m.chave || ""), from:m.de === profile.username ? "me" : "them",
               time:when.time, ts:when.ts, dayLabel:when.dayLabel,
               text:m.apagada ? "" : String(m.texto || "").replace(/^'([=+\-@])/, "$1"),
+              foto:m.apagada ? "" : fotoValida(m.foto),
               deleted:m.apagada === true, pending:false, failed:false
             };
           }).sort(function(a, b){ return a.ts - b.ts; });
@@ -14034,11 +14597,12 @@
       })
       .catch(function(){ return false; });
   }
-  function sendPrivateMessage(person, text){
+  function sendPrivateMessage(person, text, foto){
     var chat = privateChat(person.username);
     var msg = {
       id:makeMessageId("privado"), from:"me", time:nowTime(), ts:Date.now(),
-      dayLabel:"Hoje", text:text, deleted:false, pending:true, failed:false
+      dayLabel:"Hoje", text:text, foto:fotoValida(foto),
+      deleted:false, pending:true, failed:false
     };
     chat.messages.push(msg);
     chat.updated = Date.now();
@@ -14047,7 +14611,8 @@
     return deliverPrivateMessage(person, msg);
   }
   function deliverPrivateMessage(person, msg){
-    return zappoApi({ acao:"enviar_privado", para:person.username, texto:msg.text })
+    return zappoApi({ acao:"enviar_privado", para:person.username,
+                      texto:msg.text, foto:fotoValida(msg.foto) })
       .then(function(data){
         if (data.chave){
           msg.id = String(data.chave);
@@ -14070,7 +14635,9 @@
           renderMessages({ keepScroll:true, noAnim:true });
         }
         showToast("⚠️ " + (err && err.message ? err.message
-          : "Não consegui enviar — confira a internet e toque em “tentar de novo” na mensagem. Seu texto ficou guardado aí."));
+          : msg.foto
+            ? "Não consegui enviar a foto — confira a internet e toque em “tentar de novo” na mensagem. A foto ficou guardada aí."
+            : "Não consegui enviar — confira a internet e toque em “tentar de novo” na mensagem. Seu texto ficou guardado aí."));
         return false;
       });
   }
@@ -14305,7 +14872,7 @@
       avatar.className = "room-avatar";
       avatar.setAttribute("aria-hidden", "true");
       avatar.style.background = person.color;
-      setAvatarContent(avatar, person.photo, person.emoji, person.name, person.custom);
+      setAvatarContent(avatar, person.photo, person.emoji, person.name, person.custom, person.fotoPerfil);
       row.appendChild(avatar);
       var main = document.createElement("span");
       main.className = "blocked-row-main";
