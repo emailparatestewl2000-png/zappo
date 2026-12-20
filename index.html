@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <script>(function(){try{var t=window.localStorage.getItem("zappo-tema");document.documentElement.setAttribute("data-theme",t==="escuro"?"dark":"light");}catch(e){document.documentElement.setAttribute("data-theme","light");}})();</script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#075e54">
 <meta name="mobile-web-app-capable" content="yes">
@@ -3272,7 +3275,7 @@
     { id:"familia", icon:"❤️", name:"Família", color:"#e0455a", unread:0 }
   ];
 
-  // As salas sao de verdade: as mensagens vem da planilha (ver ligacao abaixo).
+  // As salas sao de verdade: as mensagens vem do banco em tempo real (ver ligacao abaixo).
 
   // Galeria de avatares para a pessoa escolher o seu
   var AVATAR_GALLERY = [
@@ -3822,13 +3825,12 @@
 
   /* ===== Zappo de verdade (contas, salas, feed, privado, amizades,
      bloqueios, relacionamento e jogos a dois entre aparelhos) =====
-     A ligacao fica escondida aqui no codigo: nenhum campo de link
-     aparece no app. A senha nunca fica salva no aparelho. */
-  var ROOMS_ENDPOINT = "https://script.google.com/macros/s/AKfycbxl6II2cJSM9mb0zloc0XE2cORRq_7xSF5jD1hD1xf7ONtW4MDQMGFCNtfwwPPDrbhp/exec";
+     A ligacao fica escondida aqui no codigo: nenhum campo para colar
+     nada aparece no app. A senha nunca fica salva no aparelho. */
   var deletedRoomIds = {};   // sala -> [ids que eu apaguei da minha tela]
   var ownRoomIds = {};       // ids das minhas mensagens ja gravadas
   var seenRoomCounts = {};   // sala -> quantas mensagens ja vi
-  var roomCounts = {};       // sala -> total conhecido na planilha
+  var roomCounts = {};       // sala -> total conhecido
   var loadedRoomCounts = {}; // sala -> total da ultima busca da sala
   var roomLoadState = {};    // sala -> "loading" | "ok" | "error"
   var roomFetchInFlight = {};
@@ -3901,71 +3903,6 @@
     return Math.max(0, total - seen);
   }
 
-  function roomApi(url, options){
-    var controller = null, timer = null;
-    options = options || {};
-    if (window.AbortController){
-      controller = new AbortController();
-      options.signal = controller.signal;
-      timer = setTimeout(function(){ controller.abort(); }, 20000);
-    }
-    return fetch(url, options).then(function(res){
-      if (timer) clearTimeout(timer);
-      if (!res.ok) throw new Error("http " + res.status);
-      return res.json();
-    }).then(function(data){
-      if (!data || data.ok !== true) throw new Error("resposta invalida");
-      return data;
-    }).catch(function(err){
-      if (timer) clearTimeout(timer);
-      throw err;
-    });
-  }
-  function parseRoomDate(value){
-    var text = String(value || "");
-    var m = /(\d{2})\/(\d{2})\/(\d{4})(?:\s+às\s+|\s+)(\d{2}):(\d{2})/.exec(text);
-    if (!m) return { time:"", dayLabel:"", ts:0 };
-    var date = new Date(+m[3], +m[2] - 1, +m[1], +m[4], +m[5]);
-    var today = new Date();
-    var startOf = function(d){ return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); };
-    var diffDays = Math.round((startOf(today) - startOf(date)) / 86400000);
-    var dayLabel = diffDays === 0 ? "Hoje"
-      : diffDays === 1 ? "Ontem"
-      : m[1] + "/" + m[2] + "/" + m[3];
-    return { time:m[4] + ":" + m[5], dayLabel:dayLabel, ts:date.getTime() };
-  }
-  // Quem manda na sala vai como "Nome (@usuario)": assim o avatar, o
-  // perfil e o bloqueio acham a pessoa certa mesmo com nome repetido.
-  function roomSenderName(){
-    if (!profile) return String(myName || "").slice(0, 30);
-    var suffix = " (@" + profile.username + ")";
-    var name = String(profile.name || "").trim();
-    return name.slice(0, Math.max(1, 30 - suffix.length)).trim() + suffix;
-  }
-  function parseRoomWho(who){
-    var m = /^(.*?)\s*\(@([a-z0-9._]{3,20})\)$/.exec(String(who || "").trim());
-    if (m) return { name:m[1], username:m[2] };
-    return { name:String(who || ""), username:"" };
-  }
-  function mapServerMessage(raw, roomId){
-    if (!raw || typeof raw !== "object") return null;
-    var id = String(raw.id || "").slice(0, 80);
-    var who = String(raw.nome || "").trim().slice(0, 40);
-    if (!id || !who) return null;
-    var deleted = isDeletedInRoom(roomId, id);
-    var when = parseRoomDate(raw.data_hora);
-    var parsed = parseRoomWho(who);
-    var mine = ownRoomIds[id] === true ||
-      !!(profile && parsed.username && parsed.username === profile.username);
-    return {
-      id:id, who:parsed.name, username:parsed.username,
-      time:when.time, dayLabel:when.dayLabel,
-      text:deleted ? "" : String(raw.mensagem || "")
-        .replace(/^'([=+\-@])/, "$1").slice(0, 500),
-      own:mine, deleted:deleted,
-      pending:false, failed:false, sentAt:when.ts
-    };
-  }
   function roomSignature(list){
     return list.map(function(m){
       return m.id + "|" + (m.deleted ? "d" : "") + (m.pending ? "p" : "") +
@@ -3991,129 +3928,6 @@
   function viewingRoom(roomId){
     return chatView.classList.contains("open") && chatMode === "sala" &&
       currentRoom && currentRoom.id === roomId;
-  }
-  function fetchRoom(roomId, opts){
-    opts = opts || {};
-    if (roomFetchInFlight[roomId]) return roomFetchInFlight[roomId];
-    if (roomLoadState[roomId] !== "ok") roomLoadState[roomId] = "loading";
-    var promise = roomApi(ROOMS_ENDPOINT + "?sala=" + encodeURIComponent(roomId))
-      .then(function(data){
-        var serverMessages = (Array.isArray(data.mensagens) ? data.mensagens : [])
-          .map(function(raw){ return mapServerMessage(raw, roomId); })
-          .filter(Boolean);
-        var changed = mergeRoomMessages(roomId, serverMessages);
-        roomLoadState[roomId] = "ok";
-        loadedRoomCounts[roomId] = serverMessages.length;
-        if (typeof roomCounts[roomId] !== "number"){
-          roomCounts[roomId] = serverMessages.length;
-        }
-        if (typeof seenRoomCounts[roomId] !== "number"){
-          seenRoomCounts[roomId] = roomCounts[roomId];
-          saveRooms();
-        }
-        if (viewingRoom(roomId)){
-          seenRoomCounts[roomId] = roomCounts[roomId];
-          if (changed || opts.forceRender){
-            renderMessages({ keepScroll:true, noAnim:true });
-          }
-        }
-        if (!homeView.classList.contains("hidden")) renderRooms();
-        return true;
-      })
-      .catch(function(){
-        if (roomLoadState[roomId] !== "ok") roomLoadState[roomId] = "error";
-        if (viewingRoom(roomId)) renderMessages({ keepScroll:true, noAnim:true });
-        if (opts.announceError){
-          showToast("⚠️ Não consegui carregar a sala. Confira sua internet e tente de novo.");
-        }
-        return false;
-      })
-      .then(function(result){
-        delete roomFetchInFlight[roomId];
-        return result;
-      });
-    roomFetchInFlight[roomId] = promise;
-    return promise;
-  }
-  var roomCountsInFlight = null;
-  function fetchRoomCounts(){
-    if (roomCountsInFlight) return roomCountsInFlight;
-    roomCountsInFlight = roomApi(ROOMS_ENDPOINT + "?acao=salas")
-      .then(function(data){
-        var counts = {};
-        (Array.isArray(data.salas) ? data.salas : []).forEach(function(item){
-          if (item && item.sala) counts[String(item.sala)] = Number(item.mensagens) || 0;
-        });
-        ROOMS.forEach(function(room){
-          if (typeof counts[room.id] !== "number") return;
-          var before = roomCounts[room.id];
-          roomCounts[room.id] = counts[room.id];
-          if (typeof seenRoomCounts[room.id] !== "number"){
-            seenRoomCounts[room.id] = counts[room.id];
-          }
-          if (viewingRoom(room.id)) seenRoomCounts[room.id] = counts[room.id];
-          // Busca a conversa quando o resumo pode ter mudado.
-          if (counts[room.id] > 0 &&
-              (before !== counts[room.id] || loadedRoomCounts[room.id] === undefined)){
-            fetchRoom(room.id);
-          }
-          if (counts[room.id] === 0 && roomLoadState[room.id] === undefined){
-            roomLoadState[room.id] = "ok";
-            loadedRoomCounts[room.id] = 0;
-          }
-        });
-        saveRooms();
-        if (!homeView.classList.contains("hidden")) renderRooms();
-        return true;
-      })
-      .catch(function(){ return false; })
-      .then(function(result){
-        roomCountsInFlight = null;
-        return result;
-      });
-    return roomCountsInFlight;
-  }
-  function postRoomMessage(room, msg, opts){
-    opts = opts || {};
-    return roomApi(ROOMS_ENDPOINT, {
-      method:"POST",
-      headers:{ "Content-Type":"text/plain;charset=utf-8" },
-      body:JSON.stringify({
-        sala:room.id,
-        nome:roomSenderName(),
-        mensagem:String(msg.text || "").slice(0, 500)
-      })
-    }).then(function(data){
-      var serverId = String(data.id || "").slice(0, 80);
-      if (serverId){
-        ownRoomIds[serverId] = true;
-        if (msg.deleted){
-          var deletedList = deletedRoomIds[room.id] || (deletedRoomIds[room.id] = []);
-          if (deletedList.indexOf(serverId) === -1) deletedList.push(serverId);
-        }
-        msg.id = serverId;
-      }
-      msg.pending = false;
-      msg.failed = false;
-      msg.sentAt = Date.now();
-      msg.time = nowTime();
-      msg.dayLabel = "Hoje";
-      roomCounts[room.id] = (roomCounts[room.id] || 0) + 1;
-      seenRoomCounts[room.id] = roomCounts[room.id];
-      saveRooms();
-      if (viewingRoom(room.id)) renderMessages({ keepScroll:true, noAnim:true });
-      if (!homeView.classList.contains("hidden")) renderRooms();
-      if (opts.successToast) showToast(opts.successToast);
-      fetchRoom(room.id);
-      return true;
-    }).catch(function(){
-      msg.pending = false;
-      msg.failed = true;
-      if (viewingRoom(room.id)) renderMessages({ keepScroll:true, noAnim:true });
-      showToast(opts.failureToast ||
-        "⚠️ Não consegui enviar — confira a internet e toque em “tentar de novo” na mensagem. Seu texto ficou guardado aí.");
-      return false;
-    });
   }
   function retryRoomMessage(roomId, msg){
     if (!msg || msg.pending) return;
@@ -4288,6 +4102,7 @@
       if (p && p.name && p.username && p.email){
         p.extras = normalizeExtras(p.extras);
         p.token = typeof p.token === "string" ? p.token : "";
+        p.uid = typeof p.uid === "string" ? p.uid : "";
         p.lang = typeof p.lang === "string" ? p.lang : "";
         return p;
       }
@@ -4308,6 +4123,7 @@
       custom: sanitizeCustom(profile.custom),
       extras: normalizeExtras(profile.extras),
       token: profile.token || "",
+      uid: profile.uid || "",
       lang: profile.lang || ""
     }));
   }
@@ -4821,9 +4637,11 @@
     profUserIn.value = profile.username;
     profEmailIn.value = profile.email;
     profUserIn.disabled = true;
-    profEmailIn.disabled = true;
+    profEmailIn.disabled = !!profile.email;
     profUserIn.title = "Seu @ é a sua conta e não muda por aqui";
-    profEmailIn.title = "Seu e-mail é a sua conta e não muda por aqui";
+    profEmailIn.title = profile.email
+      ? "Seu e-mail é a sua conta e não muda por aqui"
+      : "Preencha seu e-mail para ele ficar salvo neste aparelho";
     document.getElementById("profileHeadSub").textContent = "@" + profile.username;
     profPicker.set(profile.color, profile.emoji, profile.avatar, profile.photo, profile.custom);
     populateProfileExtras();
@@ -5169,6 +4987,7 @@
       custom: sanitizeCustom(raw.custom || fallback.custom),
       extras: normalizeExtras(raw.extras || fallback.extras),
       lang: raw.lang || fallback.lang || "",
+      uid: raw.uid || fallback.uid || "",
       token: ""
     };
   }
@@ -5191,6 +5010,7 @@
     var previous = loadProfile();
     profile = profileFromServer(data.perfil, data.usuario, fallback);
     profile.token = String(data.token || "");
+    profile.uid = String(data.uid || data.token || "");
     if (!profile.lang && typeof trState !== "undefined") profile.lang = trState.lang;
     if (previous && previous.username !== profile.username) clearRealCaches();
     pendingMigration = null;
@@ -5201,6 +5021,8 @@
     loginPassIn.value = "";
     applyProfile();
     if (window.zappoPushLogin) window.zappoPushLogin(profile.username);
+    if (typeof fbStartListeners === "function") fbStartListeners();
+    if (data.perfilIncompleto) saveProfileToServer();
     openHome();
     refreshRealData({ force:true });
     if (welcomeText) showToast(welcomeText);
@@ -5564,7 +5386,8 @@
   function collectProfileForm(){
     var name = checkName(profNameIn);
     var username = profile ? profile.username : checkUsername(profUserIn);
-    var email = profile ? profile.email : checkEmail(profEmailIn);
+    var email = profile && profile.email ? profile.email
+      : checkEmail(profEmailIn);
     var ageOk = true;
     var age = "";
     if (profAgePrivateIn.checked){
@@ -5659,7 +5482,7 @@
       name: collected.name, username: collected.username, email: collected.email,
       color: avatar.color, emoji: avatar.emoji, avatar: avatar.avatar, photo: avatar.photo,
       custom: avatar.custom, extras: collected.extras,
-      token: profile.token || "", lang: profile.lang || ""
+      token: profile.token || "", uid: profile.uid || "", lang: profile.lang || ""
     };
     if (oldName !== collected.name){
       Object.keys(conversations).forEach(function(roomId){
@@ -5895,9 +5718,11 @@
 
   document.getElementById("logoutBtn").addEventListener("click", function(){
     if (window.zappoPushLogout) window.zappoPushLogout();
+    if (typeof fbSignOut === "function") fbSignOut();
     storageSet(SESSION_KEY, "saiu");
     if (profile){
       profile.token = "";
+      profile.uid = "";
       saveProfile();
     }
     profile = null;
@@ -6119,6 +5944,7 @@
       ROOMS.push(room);
       conversations[id] = [];
       saveRooms();
+      if (typeof fbCreateRoomDoc === "function") fbCreateRoomDoc(room);
       enterRoom(room);
     }
   }
@@ -6482,7 +6308,14 @@
           (deletedRoomIds[pending.roomId] = []);
         if (deletedList.indexOf(roomMsg.id) === -1) deletedList.push(roomMsg.id);
         saveRooms();
-        showToast("Mensagem apagada 🚫");
+        if (typeof fbDeleteRoomMessage === "function" &&
+            !roomMsg.pending && !roomMsg.failed){
+          fbDeleteRoomMessage(pending.roomId, roomMsg.id)
+            .catch(function(){
+              showToast("⚠️ Não consegui apagar para todo mundo agora. Confira sua internet.");
+            });
+        }
+        showToast("Mensagem apagada para todo mundo 🚫");
         showTombstone(roomMsg);
         return;
       }
@@ -12802,49 +12635,890 @@
   var realKnownInvites = {};
   var realSessionWarned = false;
 
-  function zappoApi(payload, opts){
-    opts = opts || {};
-    var body = {};
-    Object.keys(payload || {}).forEach(function(k){ body[k] = payload[k]; });
-    if (opts.auth !== false && profile && profile.token){
-      body.usuario = profile.username;
-      body.token = profile.token;
+  /* ===== Zappo de verdade: conta e dados reais (autenticação +
+     banco de dados em tempo real). A ligação fica escondida aqui no
+     código: nenhum campo para colar nada aparece no app, e a senha
+     nunca fica salva no aparelho. ===== */
+  var FB_CONFIG = {
+    apiKey: "AIzaSyDTdRp7KTpVxm1tINeGrEB5Kfkdq4TIGXQ",
+    authDomain: "zappo-88bb6.firebaseapp.com",
+    projectId: "zappo-88bb6",
+    storageBucket: "zappo-88bb6.firebasestorage.app",
+    messagingSenderId: "198723244406",
+    appId: "1:198723244406:web:e6aed92a282960d74d2a57"
+  };
+  var fbApp = null;
+  var fbUidCache = {};       // @usuario -> uid
+  var fbAuthFlowBusy = false;
+  var fbWatchingAuth = false;
+  var fbSocialUnsubs = [];
+  var fbRefreshTimer = null;
+  var fbGameUnsub = null;
+  var fbGamePartida = "";
+  var fbRoomUnsubs = {};     // sala -> cancelar listener
+  var fbRoomFirst = {};      // sala -> [resolve da primeira carga]
+  var fbRoomsListUnsub = null;
+
+  function fbInit(){
+    if (fbApp) return fbApp;
+    if (typeof firebase === "undefined" || !firebase.initializeApp){
+      throw new Error("Não consegui conectar agora. Confira sua internet e tente de novo.");
     }
-    var controller = null, timer = null;
-    var options = {
-      method:"POST",
-      headers:{ "Content-Type":"text/plain;charset=utf-8" },
-      body:JSON.stringify(body)
-    };
-    if (window.AbortController){
-      controller = new AbortController();
-      options.signal = controller.signal;
-      timer = setTimeout(function(){ controller.abort(); }, 30000);
+    fbApp = firebase.apps && firebase.apps.length
+      ? firebase.app() : firebase.initializeApp(FB_CONFIG);
+    try {
+      firebase.auth().setPersistence(firebase.auth.Auth.Persistence.LOCAL)
+        .catch(function(){});
+    } catch (err) {}
+    return fbApp;
+  }
+  function fbAuth(){ fbInit(); return firebase.auth(); }
+  function fbDb(){ fbInit(); return firebase.firestore(); }
+  function fbServerTs(){
+    return firebase.firestore.FieldValue.serverTimestamp();
+  }
+  function fbMe(){
+    var user = null;
+    try { user = fbAuth().currentUser; } catch (err) {}
+    if (!user){
+      throw new Error("Sua sessão caiu. Entre de novo com sua senha.");
     }
-    return fetch(ROOMS_ENDPOINT, options).then(function(res){
-      if (timer) clearTimeout(timer);
-      return res.json().catch(function(){ return null; }).then(function(data){
-        if (!data || data.ok !== true){
-          var message = data && data.erro ? String(data.erro)
-            : "O servidor respondeu de um jeito estranho. Tente de novo daqui a pouco.";
-          if (/sess[aã]o caiu/i.test(message)) handleSessionExpired();
-          throw new Error(message);
-        }
-        return data;
-      });
-    }).catch(function(err){
-      if (timer) clearTimeout(timer);
-      if (err && err.message && !/fetch|network|abort|load failed/i.test(err.message)){
-        throw err;
+    return user;
+  }
+  function fbIso(value){
+    if (!value) return new Date().toISOString();
+    if (typeof value.toDate === "function"){
+      try { return value.toDate().toISOString(); } catch (err) {}
+    }
+    if (value instanceof Date) return value.toISOString();
+    return String(value);
+  }
+  function fbPairId(uidA, uidB){
+    return [uidA, uidB].sort().join("_");
+  }
+  function fbErr(err, fallback){
+    var code = err && err.code ? String(err.code) : "";
+    var message = err && err.message ? String(err.message) : "";
+    if (/sess[aã]o caiu/i.test(message)) return err;
+    if (code === "auth/email-already-in-use"){
+      return new Error("Esse e-mail já tem conta no Zappo. Toque em “Já tenho conta” para entrar com ele.");
+    }
+    if (code === "auth/invalid-email"){
+      return new Error("Confira o e-mail: parece que falta algo, tipo voce@email.com.");
+    }
+    if (code === "auth/weak-password"){
+      return new Error("A senha precisa de pelo menos 6 caracteres.");
+    }
+    if (code === "auth/user-not-found" || code === "auth/wrong-password" ||
+        code === "auth/invalid-credential" || code === "auth/invalid-login-credentials"){
+      return new Error("E-mail/@ ou senha não conferem. Confira e tente de novo — o que você digitou continua aqui.");
+    }
+    if (code === "auth/too-many-requests"){
+      return new Error("Muitas tentativas seguidas. Espera um pouquinho e tenta de novo.");
+    }
+    if (code === "auth/network-request-failed" || code === "unavailable" ||
+        /network|offline|failed to fetch/i.test(message)){
+      return new Error("Não consegui conectar agora. Confira sua internet e tente de novo.");
+    }
+    if (!code && message) return err; // erro nosso, ja em portugues
+    if (code === "permission-denied"){
+      return new Error(fallback ||
+        "Não consegui concluir agora. Confira sua internet e tente de novo.");
+    }
+    return new Error(fallback ||
+      "Não consegui concluir agora. Confira sua internet e tente de novo.");
+  }
+  // O login usa um identificador interno a partir do @: o e-mail de
+  // verdade da pessoa nunca fica guardado onde outros possam ler.
+  function fbLoginId(username){
+    return String(username || "").toLowerCase() + "@contas.zappo.app";
+  }
+  function fbUidFor(username){
+    var name = String(username || "").replace(/^@+/, "").toLowerCase();
+    if (!name) return Promise.reject(new Error("Faltou o @ da pessoa."));
+    if (profile && profile.username === name && profile.uid){
+      return Promise.resolve(profile.uid);
+    }
+    if (fbUidCache[name]) return Promise.resolve(fbUidCache[name]);
+    return fbDb().collection("usernames").doc(name).get().then(function(snap){
+      if (!snap.exists || !snap.data().uid){
+        throw new Error("Não achei o @" + name + " no Zappo. Confira o @ e tente de novo.");
       }
-      throw new Error("Não consegui falar com o servidor agora. Confira sua internet e tente de novo.");
+      fbUidCache[name] = snap.data().uid;
+      return fbUidCache[name];
     });
   }
+  function fbScheduleRefresh(){
+    if (!profile || !profile.uid) return;
+    if (fbRefreshTimer) clearTimeout(fbRefreshTimer);
+    fbRefreshTimer = setTimeout(function(){
+      fbRefreshTimer = null;
+      refreshRealData({ force:true });
+    }, 350);
+  }
+  function fbStopListeners(){
+    fbSocialUnsubs.forEach(function(unsub){
+      try { unsub(); } catch (err) {}
+    });
+    fbSocialUnsubs = [];
+    if (fbGameUnsub){ try { fbGameUnsub(); } catch (err) {} }
+    fbGameUnsub = null;
+    fbGamePartida = "";
+    Object.keys(fbRoomUnsubs).forEach(function(roomId){
+      try { fbRoomUnsubs[roomId](); } catch (err) {}
+    });
+    fbRoomUnsubs = {};
+    if (fbRoomsListUnsub){ try { fbRoomsListUnsub(); } catch (err) {} }
+    fbRoomsListUnsub = null;
+  }
+  function fbStartListeners(){
+    if (!profile || !profile.uid) return;
+    var user = null;
+    try { user = fbAuth().currentUser; } catch (err) {}
+    if (!user || user.uid !== profile.uid) return; // o vigia da sessão chama de novo
+    if (fbSocialUnsubs.length) { fetchRoomCounts(); return; }
+    var db = fbDb();
+    var uid = profile.uid;
+    function listen(query){
+      fbSocialUnsubs.push(query.onSnapshot(function(){
+        fbScheduleRefresh();
+      }, function(){}));
+    }
+    listen(db.collection("users"));
+    listen(db.collection("feed"));
+    listen(db.collection("friendships").where("participants", "array-contains", uid));
+    listen(db.collection("blocks").where("ownerUid", "==", uid));
+    listen(db.collection("blocks").where("targetUid", "==", uid));
+    listen(db.collection("relationships").where("participants", "array-contains", uid));
+    listen(db.collection("privateMessages").where("participants", "array-contains", uid));
+    listen(db.collection("gameInvites").where("participants", "array-contains", uid));
+    fetchRoomCounts();
+  }
+  function fbWatchAuth(){
+    if (fbWatchingAuth) return;
+    fbWatchingAuth = true;
+    try {
+      fbAuth().onAuthStateChanged(function(user){
+        if (user){
+          if (profile && profile.uid === user.uid){
+            fbStartListeners();
+            refreshRealData({ force:true });
+          } else if (!profile && !fbAuthFlowBusy &&
+                     storageGet(SESSION_KEY) !== "saiu"){
+            // Sessão salva neste aparelho: entra direto, sem credenciais.
+            fbDb().collection("users").doc(user.uid).get()
+              .then(function(snap){
+                if (!snap.exists || profile || fbAuthFlowBusy) return;
+                var data = snap.data();
+                if (!data.username) return;
+                var saved = loadProfile();
+                var perfilRestaurar = Object.assign({}, data);
+                delete perfilRestaurar.email;
+                perfilRestaurar.email = (saved &&
+                  saved.username === data.username && saved.email)
+                  ? saved.email : "";
+                finishAuth({
+                  usuario:data.username, token:user.uid, uid:user.uid,
+                  perfil:perfilRestaurar
+                }, (saved && saved.username === data.username) ? saved : {}, null);
+              }).catch(function(){});
+          }
+        } else {
+          fbStopListeners();
+          if (profile && profile.uid && !fbAuthFlowBusy &&
+              storageGet(SESSION_KEY) !== "saiu"){
+            handleSessionExpired();
+          }
+        }
+      });
+    } catch (err) {}
+  }
+  function fbSignOut(){
+    fbStopListeners();
+    try { return fbAuth().signOut().catch(function(){}); }
+    catch (err) { return Promise.resolve(); }
+  }
+
+  /* ----- salas em tempo real ----- */
+  function fbMapRoomMessage(doc, roomId){
+    var raw = doc.data() || {};
+    var when = timeParts(fbIso(raw.criadoEm));
+    var deleted = raw.apagada === true || isDeletedInRoom(roomId, doc.id);
+    return {
+      id:doc.id,
+      who:String(raw.nome || raw.username || "Pessoa").slice(0, 40),
+      username:String(raw.username || "").toLowerCase(),
+      time:when.time, dayLabel:when.dayLabel,
+      text:deleted ? "" : String(raw.texto || "").slice(0, 500),
+      own:!!(profile && ((raw.uid && profile.uid && raw.uid === profile.uid) ||
+        (raw.username && raw.username === profile.username))),
+      deleted:deleted, pending:false, failed:false, sentAt:when.ts
+    };
+  }
+  function fbResolveRoomFirst(roomId, ok){
+    var waiters = fbRoomFirst[roomId] || [];
+    delete fbRoomFirst[roomId];
+    waiters.forEach(function(resolve){ resolve(ok); });
+  }
+  function fbEnsureRoomListener(roomId){
+    if (fbRoomUnsubs[roomId]) return;
+    var query = fbDb().collection("rooms").doc(roomId)
+      .collection("messages").orderBy("criadoEm", "desc").limit(100);
+    fbRoomUnsubs[roomId] = query.onSnapshot(function(snap){
+      var serverMessages = [];
+      snap.forEach(function(doc){
+        var msg = fbMapRoomMessage(doc, roomId);
+        if (msg.own) ownRoomIds[msg.id] = true;
+        serverMessages.push(msg);
+      });
+      serverMessages.reverse();
+      var changed = mergeRoomMessages(roomId, serverMessages);
+      roomLoadState[roomId] = "ok";
+      loadedRoomCounts[roomId] = serverMessages.length;
+      if (typeof roomCounts[roomId] !== "number" ||
+          roomCounts[roomId] < serverMessages.length){
+        roomCounts[roomId] = serverMessages.length;
+      }
+      if (typeof seenRoomCounts[roomId] !== "number"){
+        seenRoomCounts[roomId] = roomCounts[roomId];
+        saveRooms();
+      }
+      if (viewingRoom(roomId)){
+        seenRoomCounts[roomId] = roomCounts[roomId];
+        if (changed) renderMessages({ keepScroll:true, noAnim:true });
+      }
+      if (!homeView.classList.contains("hidden")) renderRooms();
+      fbResolveRoomFirst(roomId, true);
+    }, function(){
+      delete fbRoomUnsubs[roomId];
+      if (roomLoadState[roomId] !== "ok") roomLoadState[roomId] = "error";
+      if (viewingRoom(roomId)) renderMessages({ keepScroll:true, noAnim:true });
+      fbResolveRoomFirst(roomId, false);
+    });
+  }
+  function fetchRoom(roomId, opts){
+    opts = opts || {};
+    if (roomLoadState[roomId] !== "ok") roomLoadState[roomId] = "loading";
+    try { fbEnsureRoomListener(roomId); }
+    catch (err) {
+      roomLoadState[roomId] = "error";
+      if (opts.announceError){
+        showToast("⚠️ Não consegui carregar a sala. Confira sua internet e tente de novo.");
+      }
+      return Promise.resolve(false);
+    }
+    if (roomLoadState[roomId] === "ok") return Promise.resolve(true);
+    return new Promise(function(resolve){
+      var done = false;
+      function finish(ok){
+        if (done) return;
+        done = true;
+        if (!ok && opts.announceError){
+          showToast("⚠️ Não consegui carregar a sala. Confira sua internet e tente de novo.");
+        }
+        resolve(ok);
+      }
+      (fbRoomFirst[roomId] = fbRoomFirst[roomId] || []).push(finish);
+      setTimeout(function(){ finish(roomLoadState[roomId] === "ok"); }, 10000);
+    });
+  }
+  function fetchRoomCounts(){
+    try {
+      if (!fbRoomsListUnsub){
+        fbRoomsListUnsub = fbDb().collection("rooms").onSnapshot(function(snap){
+          snap.forEach(function(doc){
+            var data = doc.data() || {};
+            var exists = ROOMS.some(function(r){ return r.id === doc.id; });
+            if (!exists){
+              ROOMS.push({
+                id:doc.id, icon:"💬",
+                name:String(data.nome || doc.id).slice(0, 30),
+                color:"#2563eb", unread:0
+              });
+              if (!conversations[doc.id]) conversations[doc.id] = [];
+              fbEnsureRoomListener(doc.id);
+            }
+            if (typeof data.totalMensagens === "number"){
+              roomCounts[doc.id] = data.totalMensagens;
+              if (typeof seenRoomCounts[doc.id] !== "number"){
+                seenRoomCounts[doc.id] = data.totalMensagens;
+              }
+              if (viewingRoom(doc.id)){
+                seenRoomCounts[doc.id] = data.totalMensagens;
+              }
+            }
+          });
+          saveRooms();
+          if (!homeView.classList.contains("hidden")) renderRooms();
+        }, function(){ fbRoomsListUnsub = null; });
+      }
+      ROOMS.forEach(function(room){ fbEnsureRoomListener(room.id); });
+    } catch (err) { return Promise.resolve(false); }
+    return Promise.resolve(true);
+  }
+  function fbCreateRoomDoc(room){
+    if (!profile || !profile.uid) return;
+    var ref = fbDb().collection("rooms").doc(room.id);
+    ref.get().then(function(snap){
+      if (snap.exists) return null;
+      return ref.set({
+        nome:room.name, criadoPor:profile.uid,
+        criadoPorUsername:profile.username,
+        atualizadoEm:fbServerTs(), totalMensagens:0, ultimaMensagem:""
+      });
+    }).catch(function(){});
+  }
+  function fbDeleteRoomMessage(roomId, id){
+    return fbDb().collection("rooms").doc(roomId)
+      .collection("messages").doc(id)
+      .update({ apagada:true, texto:"" });
+  }
+  function postRoomMessage(room, msg, opts){
+    opts = opts || {};
+    var user;
+    try { user = fbMe(); } catch (err) {
+      msg.pending = false;
+      msg.failed = true;
+      if (viewingRoom(room.id)) renderMessages({ keepScroll:true, noAnim:true });
+      showToast("🔐 Sua sessão caiu. Entre de novo com sua senha.");
+      return Promise.resolve(false);
+    }
+    var text = String(msg.text || "").slice(0, 500);
+    return fbDb().collection("rooms").doc(room.id).collection("messages").add({
+      uid:user.uid, username:profile.username,
+      nome:String(profile.name || myName || "").slice(0, 40),
+      texto:text, apagada:false, criadoEm:fbServerTs()
+    }).then(function(ref){
+      ownRoomIds[ref.id] = true;
+      if (msg.deleted){
+        var deletedList = deletedRoomIds[room.id] || (deletedRoomIds[room.id] = []);
+        if (deletedList.indexOf(ref.id) === -1) deletedList.push(ref.id);
+        fbDeleteRoomMessage(room.id, ref.id).catch(function(){});
+      }
+      msg.id = ref.id;
+      msg.pending = false;
+      msg.failed = false;
+      msg.sentAt = Date.now();
+      msg.time = nowTime();
+      msg.dayLabel = "Hoje";
+      roomCounts[room.id] = (roomCounts[room.id] || 0) + 1;
+      seenRoomCounts[room.id] = roomCounts[room.id];
+      saveRooms();
+      fbDb().collection("rooms").doc(room.id).set({
+        nome:room.name, atualizadoEm:fbServerTs(),
+        ultimaMensagem:text.slice(0, 120),
+        ultimaPor:profile.username,
+        totalMensagens:firebase.firestore.FieldValue.increment(1)
+      }, { merge:true }).catch(function(){});
+      if (viewingRoom(room.id)) renderMessages({ keepScroll:true, noAnim:true });
+      if (!homeView.classList.contains("hidden")) renderRooms();
+      if (opts.successToast) showToast(opts.successToast);
+      fetchRoom(room.id);
+      return true;
+    }).catch(function(){
+      msg.pending = false;
+      msg.failed = true;
+      if (viewingRoom(room.id)) renderMessages({ keepScroll:true, noAnim:true });
+      showToast(opts.failureToast ||
+        "⚠️ Não consegui enviar — confira a internet e toque em “tentar de novo” na mensagem. Seu texto ficou guardado aí.");
+      return false;
+    });
+  }
+
+  /* ----- conta, feed, amizades, bloqueios, privado,
+     relacionamento e jogos: tudo real, entre aparelhos ----- */
+  function zappoApi(payload){
+    payload = payload || {};
+    var acao = payload.acao;
+    var db;
+    try { db = fbDb(); } catch (err) { return Promise.reject(fbErr(err)); }
+
+    if (acao === "cadastrar"){
+      var username = String(payload.usuario || "").toLowerCase();
+      var email = String(payload.email || "").toLowerCase();
+      fbAuthFlowBusy = true;
+      return db.collection("usernames").doc(username).get()
+        .then(function(snap){
+          if (snap.exists){
+            throw new Error("Esse @usuario já está em uso. Escolha outro @ — o resto do que você preencheu continua aqui.");
+          }
+          return fbAuth().createUserWithEmailAndPassword(
+            fbLoginId(username), payload.senha);
+        })
+        .then(function(cred){
+          var user = cred.user;
+          return db.collection("usernames").doc(username)
+            .set({ uid:user.uid })
+            .then(function(){
+              var perfil = Object.assign({}, payload.perfil || {}, {
+                username:username, uid:user.uid, atualizadoEm:fbServerTs()
+              });
+              delete perfil.email;
+              delete perfil.token;
+              return db.collection("users").doc(user.uid).set(perfil)
+                .then(function(){
+                  fbUidCache[username] = user.uid;
+                  return { ok:true, usuario:username, token:user.uid,
+                           uid:user.uid,
+                           perfil:Object.assign({}, payload.perfil || {},
+                             { email:email }) };
+                });
+            })
+            .catch(function(err){
+              // @ tomado na corrida: apaga a conta recém-criada.
+              return user.delete().catch(function(){}).then(function(){
+                if (err && err.code === "permission-denied"){
+                  throw new Error("Esse @usuario já está em uso. Escolha outro @ — o resto do que você preencheu continua aqui.");
+                }
+                throw err;
+              });
+            });
+        })
+        .catch(function(err){
+          if (err && err.code === "auth/email-already-in-use"){
+            throw new Error("Esse @usuario já está em uso. Escolha outro @ — o resto do que você preencheu continua aqui.");
+          }
+          throw fbErr(err);
+        })
+        .then(function(data){ fbAuthFlowBusy = false; return data; },
+              function(err){ fbAuthFlowBusy = false; throw err; });
+    }
+
+    if (acao === "entrar"){
+      var login = String(payload.login || "").trim();
+      var isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(login);
+      var knownUsername = isEmail ? ""
+        : login.replace(/^@+/, "").toLowerCase();
+      fbAuthFlowBusy = true;
+      if (isEmail){
+        // Neste aparelho, o e-mail salvo reconhece a conta; em aparelho
+        // novo, a entrada é pelo @ (o e-mail não fica exposto pra busca).
+        var savedLocal = loadProfile();
+        if (savedLocal && savedLocal.username &&
+            String(savedLocal.email || "").toLowerCase() === login.toLowerCase()){
+          knownUsername = savedLocal.username;
+        } else {
+          fbAuthFlowBusy = false;
+          return Promise.reject(new Error(
+            "Para entrar neste aparelho, digite seu @usuario e sua senha."));
+        }
+      }
+      return fbAuth().signInWithEmailAndPassword(
+          fbLoginId(knownUsername), payload.senha)
+        .then(function(cred){
+          var user = cred.user;
+          return db.collection("users").doc(user.uid).get()
+            .then(function(snap){
+              var data = snap.exists ? snap.data() : null;
+              var usuario = (data && data.username) || knownUsername;
+              if (!usuario){
+                throw new Error("Não achei seu perfil no Zappo. Confira o e-mail/@ e tente de novo.");
+              }
+              fbUidCache[usuario] = user.uid;
+              var perfilEntrar = Object.assign({}, data || {},
+                { username:usuario });
+              delete perfilEntrar.email;
+              var savedEmail = loadProfile();
+              perfilEntrar.email = (savedEmail &&
+                savedEmail.username === usuario && savedEmail.email)
+                ? savedEmail.email : (isEmail ? login.toLowerCase() : "");
+              return { ok:true, usuario:usuario, token:user.uid, uid:user.uid,
+                       perfilIncompleto:!snap.exists,
+                       perfil:perfilEntrar };
+            });
+        })
+        .catch(function(err){ throw fbErr(err); })
+        .then(function(data){ fbAuthFlowBusy = false; return data; },
+              function(err){ fbAuthFlowBusy = false; throw err; });
+    }
+
+    // Daqui pra baixo precisa estar logado de verdade.
+    var me;
+    try { me = fbMe(); } catch (err) { return Promise.reject(err); }
+    var myUid = me.uid;
+    var myUsername = profile ? profile.username : "";
+
+    function pairDoc(collection, otherUid){
+      return db.collection(collection).doc(fbPairId(myUid, otherUid));
+    }
+    function pairFields(otherUid, otherUsername){
+      var participants = [myUid, otherUid].sort();
+      return {
+        participants:participants,
+        usernames:participants.map(function(uid){
+          return uid === myUid ? myUsername : otherUsername;
+        })
+      };
+    }
+
+    if (acao === "salvar_perfil"){
+      var perfilSalvar = Object.assign({}, payload.perfil || {}, {
+        username:myUsername, uid:myUid, atualizadoEm:fbServerTs()
+      });
+      delete perfilSalvar.email;
+      delete perfilSalvar.token;
+      return db.collection("users").doc(myUid).set(perfilSalvar, { merge:true })
+        .then(function(){ return { ok:true }; })
+        .catch(function(err){ throw fbErr(err); });
+    }
+
+    if (acao === "listar_publico"){
+      return Promise.all([
+        db.collection("users").get(),
+        db.collection("feed").orderBy("criadoEm", "desc").limit(100).get()
+      ]).then(function(results){
+        var perfis = [];
+        results[0].forEach(function(doc){
+          var data = doc.data() || {};
+          if (!data.username) return;
+          fbUidCache[data.username] = doc.id;
+          var perfilPublico = Object.assign({}, data,
+            { usuario:data.username });
+          delete perfilPublico.email;
+          perfis.push(perfilPublico);
+        });
+        var posts = [];
+        results[1].forEach(function(doc){ posts.push(doc); });
+        return Promise.all(posts.map(function(doc){
+          return Promise.all([
+            doc.ref.collection("comments").get(),
+            doc.ref.collection("likes").get()
+          ]).then(function(sub){
+            var data = doc.data() || {};
+            var comentarios = [], curtidas = [];
+            sub[0].forEach(function(c){
+              var cd = c.data() || {};
+              comentarios.push({ post:doc.id, usuario:cd.username || "",
+                texto:cd.texto || "", quando:fbIso(cd.criadoEm) });
+            });
+            sub[1].forEach(function(l){
+              var ld = l.data() || {};
+              curtidas.push({ post:doc.id,
+                usuario:ld.username || "" });
+            });
+            return {
+              post:{ chave:doc.id, usuario:data.username || "",
+                     texto:data.texto || "", quando:fbIso(data.criadoEm) },
+              comentarios:comentarios, curtidas:curtidas
+            };
+          });
+        })).then(function(items){
+          var feed = [], comentarios = [], curtidas = [];
+          items.forEach(function(item){
+            feed.push(item.post);
+            comentarios = comentarios.concat(item.comentarios);
+            curtidas = curtidas.concat(item.curtidas);
+          });
+          return { ok:true, perfis:perfis, feed:feed,
+                   comentarios:comentarios, curtidas:curtidas };
+        });
+      }).catch(function(err){ throw fbErr(err); });
+    }
+
+    if (acao === "minhas_relacoes"){
+      return Promise.all([
+        db.collection("friendships")
+          .where("participants", "array-contains", myUid).get(),
+        db.collection("blocks").where("ownerUid", "==", myUid).get(),
+        db.collection("blocks").where("targetUid", "==", myUid).get(),
+        db.collection("relationships")
+          .where("participants", "array-contains", myUid).get(),
+        db.collection("gameInvites")
+          .where("participants", "array-contains", myUid).get()
+      ]).then(function(results){
+        function namesOf(data){
+          var de = data.deUsername || "", para = data.paraUsername || "";
+          if ((!de || !para) && Array.isArray(data.participants) &&
+              Array.isArray(data.usernames)){
+            data.participants.forEach(function(uid, i){
+              if (uid === data.deUid) de = data.usernames[i] || de;
+              else para = data.usernames[i] || para;
+            });
+          }
+          return { de:de, para:para };
+        }
+        var amizades = [], bloqueios = [], relacionamentos = [], convites = [];
+        results[0].forEach(function(doc){
+          var data = doc.data() || {}, n = namesOf(data);
+          amizades.push({ de:n.de, para:n.para,
+            estado:data.status === "aceita" ? "aceita" : "pendente" });
+        });
+        [results[1], results[2]].forEach(function(snap){
+          snap.forEach(function(doc){
+            var data = doc.data() || {};
+            bloqueios.push({ de:data.ownerUsername || "",
+                             para:data.targetUsername || "" });
+          });
+        });
+        results[3].forEach(function(doc){
+          var data = doc.data() || {}, n = namesOf(data);
+          relacionamentos.push({ de:n.de, para:n.para,
+            estado:data.status === "aceita" ? "aceito" : "pendente",
+            rotulo:data.rotulo || "Namorando" });
+        });
+        results[4].forEach(function(doc){
+          var data = doc.data() || {};
+          convites.push({
+            chave:doc.id, de:data.deUsername || "", para:data.paraUsername || "",
+            jogo:data.jogo || "", estado:data.status || data.estado || "pendente",
+            partida:data.partida || doc.id,
+            anfitriao:data.anfitriaoUsername || data.anfitriao || data.deUsername || "",
+            quando:data.quando || fbIso(data.criadoEm)
+          });
+        });
+        return { ok:true, amizades:amizades, bloqueios:bloqueios,
+                 relacionamentos:relacionamentos, convites:convites };
+      }).catch(function(err){ throw fbErr(err); });
+    }
+
+    if (acao === "listar_conversas" || acao === "listar_privado"){
+      return db.collection("privateMessages")
+        .where("participants", "array-contains", myUid).get()
+        .then(function(snap){
+          var mensagens = [];
+          snap.forEach(function(doc){
+            var data = doc.data() || {};
+            var other = data.fromUsername === myUsername
+              ? data.toUsername : data.fromUsername;
+            if (acao === "listar_privado" && other !== payload.com) return;
+            mensagens.push({
+              chave:doc.id, de:data.fromUsername || "",
+              para:data.toUsername || "",
+              texto:data.apagada ? "" : (data.texto || ""),
+              apagada:data.apagada === true,
+              quando:fbIso(data.criadoEm)
+            });
+          });
+          mensagens.sort(function(a, b){
+            return a.quando < b.quando ? -1 : a.quando > b.quando ? 1 : 0;
+          });
+          return { ok:true, mensagens:mensagens };
+        }).catch(function(err){ throw fbErr(err); });
+    }
+
+    if (acao === "enviar_privado"){
+      var paraPrivado = String(payload.para || "").toLowerCase();
+      return fbUidFor(paraPrivado).then(function(otherUid){
+        return Promise.all([
+          pairDoc("friendships", otherUid).get(),
+          db.collection("blocks").doc(myUid + "_" + otherUid).get(),
+          db.collection("blocks").doc(otherUid + "_" + myUid).get()
+        ]).then(function(checks){
+          if (checks[1].exists || checks[2].exists){
+            throw new Error("Vocês não podem conversar no privado agora (bloqueio).");
+          }
+          if (!checks[0].exists || checks[0].data().status !== "aceita"){
+            throw new Error("Só dá pra conversar no privado com amigos. Mande uma solicitação de amizade primeiro!");
+          }
+          return db.collection("privateMessages").add({
+            participants:[myUid, otherUid],
+            fromUid:myUid, toUid:otherUid,
+            fromUsername:myUsername, toUsername:paraPrivado,
+            texto:String(payload.texto || "").slice(0, 500),
+            apagada:false, criadoEm:fbServerTs()
+          });
+        });
+      }).then(function(ref){
+        return { ok:true, chave:ref.id };
+      }).catch(function(err){ throw fbErr(err, err && err.message); });
+    }
+
+    if (acao === "apagar_privado"){
+      return db.collection("privateMessages").doc(String(payload.chave || ""))
+        .update({ apagada:true, texto:"" })
+        .then(function(){ return { ok:true }; })
+        .catch(function(err){ throw fbErr(err); });
+    }
+
+    if (acao === "publicar_feed"){
+      return db.collection("feed").add({
+        uid:myUid, username:myUsername,
+        texto:String(payload.texto || "").slice(0, 280),
+        criadoEm:fbServerTs()
+      }).then(function(ref){ return { ok:true, chave:ref.id }; })
+        .catch(function(err){ throw fbErr(err); });
+    }
+    if (acao === "curtir_feed"){
+      var likeRef = db.collection("feed").doc(String(payload.post || ""))
+        .collection("likes").doc(myUid);
+      return likeRef.get().then(function(snap){
+        return snap.exists ? likeRef.delete()
+          : likeRef.set({ username:myUsername, criadoEm:fbServerTs() });
+      }).then(function(){ return { ok:true }; })
+        .catch(function(err){ throw fbErr(err); });
+    }
+    if (acao === "comentar_feed"){
+      return db.collection("feed").doc(String(payload.post || ""))
+        .collection("comments").add({
+          uid:myUid, username:myUsername,
+          texto:String(payload.texto || "").slice(0, 200),
+          criadoEm:fbServerTs()
+        }).then(function(ref){ return { ok:true, chave:ref.id }; })
+        .catch(function(err){ throw fbErr(err); });
+    }
+    if (acao === "apagar_feed"){
+      var postRef = db.collection("feed").doc(String(payload.chave || ""));
+      return Promise.all([
+        postRef.collection("comments").get(),
+        postRef.collection("likes").get()
+      ]).then(function(subs){
+        var batch = db.batch();
+        subs.forEach(function(snap){
+          snap.forEach(function(doc){ batch.delete(doc.ref); });
+        });
+        batch.delete(postRef);
+        return batch.commit();
+      }).then(function(){ return { ok:true }; })
+        .catch(function(err){ throw fbErr(err); });
+    }
+
+    if (acao === "solicitar_amizade" || acao === "cancelar_amizade" ||
+        acao === "desfazer_amizade" || acao === "responder_amizade" ||
+        acao === "bloquear" || acao === "desbloquear"){
+      var otherName = String(payload.para || payload.de || "").toLowerCase();
+      return fbUidFor(otherName).then(function(otherUid){
+        var ref = pairDoc("friendships", otherUid);
+        if (acao === "solicitar_amizade"){
+          return ref.get().then(function(snap){
+            if (snap.exists && snap.data().status === "aceita"){
+              throw new Error("Vocês já são amigos!");
+            }
+            return ref.set(Object.assign(pairFields(otherUid, otherName), {
+              deUid:myUid, paraUid:otherUid,
+              deUsername:myUsername, paraUsername:otherName,
+              status:"pendente", criadoEm:fbServerTs(),
+              atualizadoEm:fbServerTs()
+            }), { merge:true });
+          });
+        }
+        if (acao === "responder_amizade" && payload.resposta === "aceitar"){
+          return ref.set({ status:"aceita", atualizadoEm:fbServerTs() },
+                         { merge:true });
+        }
+        if (acao === "bloquear"){
+          return db.collection("blocks").doc(myUid + "_" + otherUid).set({
+            ownerUid:myUid, targetUid:otherUid,
+            ownerUsername:myUsername, targetUsername:otherName,
+            criadoEm:fbServerTs()
+          }).then(function(){ return ref.delete().catch(function(){}); });
+        }
+        if (acao === "desbloquear"){
+          return db.collection("blocks").doc(myUid + "_" + otherUid).delete();
+        }
+        // cancelar / desfazer / excluir solicitação
+        return ref.delete();
+      }).then(function(){ return { ok:true }; })
+        .catch(function(err){ throw fbErr(err, err && err.message); });
+    }
+
+    if (acao === "relacionamento"){
+      var relName = String(payload.para || payload.de || "").toLowerCase();
+      if (!relName && (payload.operacao === "remover" ||
+                       payload.operacao === "cancelar")){
+        return db.collection("relationships")
+          .where("participants", "array-contains", myUid).get()
+          .then(function(snap){
+            var batch = db.batch();
+            snap.forEach(function(doc){ batch.delete(doc.ref); });
+            return batch.commit();
+          }).then(function(){ return { ok:true }; })
+          .catch(function(err){ throw fbErr(err); });
+      }
+      return fbUidFor(relName).then(function(otherUid){
+        var ref = pairDoc("relationships", otherUid);
+        if (payload.operacao === "solicitar"){
+          return ref.set(Object.assign(pairFields(otherUid, relName), {
+            deUid:myUid, paraUid:otherUid,
+            deUsername:myUsername, paraUsername:relName,
+            status:"pendente", rotulo:payload.rotulo || "Namorando",
+            criadoEm:fbServerTs(), atualizadoEm:fbServerTs()
+          }), { merge:true });
+        }
+        if (payload.operacao === "aceitar"){
+          return ref.set({
+            status:"aceita", rotulo:payload.rotulo || "Namorando",
+            atualizadoEm:fbServerTs()
+          }, { merge:true });
+        }
+        return ref.delete();
+      }).then(function(){ return { ok:true }; })
+        .catch(function(err){ throw fbErr(err, err && err.message); });
+    }
+
+    if (acao === "convite_jogo"){
+      var convite = payload.convite || {};
+      return Promise.all([
+        fbUidFor(convite.de), fbUidFor(convite.para)
+      ]).then(function(uids){
+        return db.collection("gameInvites")
+          .doc(String(payload.chave || "")).set({
+            participants:uids,
+            deUid:uids[0], paraUid:uids[1],
+            deUsername:convite.de, paraUsername:convite.para,
+            jogo:convite.jogo, estado:convite.estado, status:convite.estado,
+            partida:convite.partida || payload.chave,
+            anfitriao:convite.anfitriao || convite.de,
+            anfitriaoUsername:convite.anfitriao || convite.de,
+            quando:convite.quando || new Date().toISOString(),
+            criadoEm:convite.quando ? new Date(convite.quando) : fbServerTs(),
+            atualizadoEm:fbServerTs()
+          }, { merge:true });
+      }).then(function(){ return { ok:true }; })
+        .catch(function(err){ throw fbErr(err, err && err.message); });
+    }
+
+    if (acao === "estado_jogo_salvar"){
+      var otherGameName = (typeof duoPerson !== "undefined" && duoPerson)
+        ? duoPerson.username : "";
+      var participantsPromise = otherGameName
+        ? fbUidFor(otherGameName).then(function(otherUid){
+            return [myUid, otherUid];
+          }).catch(function(){ return [myUid]; })
+        : Promise.resolve([myUid]);
+      return participantsPromise.then(function(participants){
+        return db.collection("gameStates")
+          .doc(String(payload.chave || "")).set({
+            participants:participants,
+            estado:payload.estado || {},
+            atualizadoPor:myUid, atualizadoPorUsername:myUsername,
+            atualizadoEm:fbServerTs()
+          }, { merge:true });
+      }).then(function(){ return { ok:true }; })
+        .catch(function(err){ throw fbErr(err); });
+    }
+    if (acao === "estado_jogo_buscar"){
+      var partida = String(payload.chave || "");
+      if (fbGamePartida !== partida){
+        if (fbGameUnsub){ try { fbGameUnsub(); } catch (err) {} }
+        fbGamePartida = partida;
+        fbGameUnsub = db.collection("gameStates").doc(partida)
+          .onSnapshot(function(snap){
+            if (!snap.exists) return;
+            var data = snap.data() || {};
+            if (data.estado && typeof applyRemoteDuoState === "function" &&
+                duoSession && duoSession.partida === partida){
+              applyRemoteDuoState(data.estado);
+            }
+          }, function(){});
+      }
+      return db.collection("gameStates").doc(partida).get()
+        .then(function(snap){
+          return { ok:true,
+                   estado:snap.exists ? (snap.data().estado || null) : null };
+        }).catch(function(err){ throw fbErr(err); });
+    }
+
+    return Promise.reject(new Error(
+      "Não consegui concluir agora. Confira sua internet e tente de novo."));
+  }
+
   function handleSessionExpired(){
     if (!profile || !profile.token || realSessionWarned) return;
     realSessionWarned = true;
     if (window.zappoPushLogout) window.zappoPushLogout();
+    if (typeof fbStopListeners === "function") fbStopListeners();
     profile.token = "";
+    profile.uid = "";
     saveProfile();
     storageSet(SESSION_KEY, "saiu");
     var username = profile.username;
@@ -14146,8 +14820,9 @@
   /* ----- abertura: conta conectada entra direto; perfil antigo
      (sem conta real) conclui o cadastro mantendo tudo preenchido ----- */
   (function init(){
+    if (typeof fbWatchAuth === "function") fbWatchAuth();
     var saved = loadProfile();
-    if (saved && saved.token && storageGet(SESSION_KEY) !== "saiu"){
+    if (saved && saved.uid && storageGet(SESSION_KEY) !== "saiu"){
       profile = saved;
       if (profile.lang && typeof trState !== "undefined" &&
           TR_CODES.indexOf(profile.lang) !== -1 && trState.lang !== profile.lang){
@@ -14163,7 +14838,7 @@
       playRespect();
       return;
     }
-    if (saved && !saved.token){
+    if (saved && !saved.uid){
       // Conta que existia so aqui: oferece concluir a conta de verdade
       // mantendo nome, @, avatar e perfil ja preenchidos.
       loginIdIn.value = "@" + saved.username;
@@ -14720,7 +15395,7 @@
     try {
       var raw = read("chat-global-perfil");
       var p = raw ? JSON.parse(raw) : null;
-      if (p && p.username && p.token && read("chat-global-sessao") !== "saiu"){
+      if (p && p.username && p.uid && read("chat-global-sessao") !== "saiu"){
         currentUsername = cleanUsername(p.username);
       }
     } catch (e) {}
